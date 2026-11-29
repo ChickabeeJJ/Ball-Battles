@@ -29,7 +29,9 @@ const RANK = { common: 0, rare: 1, epic: 2, legendary: 3, iridescent: 4 };
 const tabOf = (it) => (it.kami || it.dailyOnly || it.eventOnly || it.seasonBall ? 'special' : 'weapon');
 // Dummy never fights back, so it is left out of the videos entirely.
 const EXCLUDE = ['dummy'];
-const MENU = ITEMS.filter((i) => i.cat !== 'hidden' && tabOf(i) === 'weapon' && !EXCLUDE.includes(i.id)).sort((a, b) => RANK[a.rarity] - RANK[b.rarity]).map((i) => i.id);
+const byTab = (tab) => ITEMS.filter((i) => i.cat !== 'hidden' && tabOf(i) === tab && !EXCLUDE.includes(i.id)).sort((a, b) => RANK[a.rarity] - RANK[b.rarity]).map((i) => i.id);
+// Weapons tab first (menu order), then the Specials tab (Kami, King, BALL, Nova) once every weapon is in.
+const MENU = [...byTab('weapon'), ...byTab('special')];
 const START = 8, STEP = 2, GROW_AT = 0.35;
 const pairKey = (a, b) => [a, b].sort().join('|');
 
@@ -43,7 +45,7 @@ function advance(state, ids) {
   for (;;) {
     const all = pairsOf(st.pool), done = all.filter(([a, b]) => st.done.includes(pairKey(a, b))).length;
     if (st.pool < MENU.length && done >= Math.ceil(all.length * GROW_AT)) { st.pool = Math.min(MENU.length, st.pool + STEP); continue; }
-    if (st.pool >= MENU.length && done >= all.length) { st.done = []; st.cycle++; }
+    if (st.pool >= MENU.length && done >= all.length) st.finished = true; // every matchup has had its video: never repeat
     break;
   }
   return st;
@@ -88,6 +90,7 @@ function pick(slotKey, state) {
   const skipped = [];
   for (let attempt = 0; attempt < 12; attempt++) {
     const left = pairsOf(st.pool).filter(([a, b]) => !st.done.includes(pairKey(a, b)));
+    if (!left.length) { const e = new Error('every matchup has already been posted'); e.finished = true; throw e; }
     const pair = pickOne(r, left);
     const ids = r() < 0.5 ? pair : [pair[1], pair[0]];
     const best = findSeed(ids, r);
