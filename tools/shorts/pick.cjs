@@ -33,7 +33,7 @@ const FORMATS = [
     const a = pickOne(r, byRarity(['common'])), b = pickOne(r, byRarity(['legendary']));
     return { mode: '1v1', ids: r() < 0.5 ? [a.id, b.id] : [b.id, a.id], hook: 'WHO WINS?', title: `${a.name} (Common) vs ${b.name} (Legendary)` };
   } },
-  { w: 10, make(r) { // boss fight: Kami, the 1 HP god ball
+  { w: 4, make(r) { // boss fight: Kami, the 1 HP god ball
     const b = pickOne(r, byRarity(['legendary']));
     return { mode: '1v1', ids: ['kami', b.id], hook: 'WHO WINS?', title: `Kami (1 HP god) vs ${b.name}` };
   } },
@@ -58,13 +58,13 @@ function simulate(mode, map, ids, seed) {
 function pick(slotKey) {
   const r = rng('ball-battles-shorts|' + slotKey);
   const total = FORMATS.reduce((a, f) => a + f.w, 0);
-  for (let attempt = 0; attempt < 20; attempt++) {
+  for (let attempt = 0; attempt < 80; attempt++) {
     let x = r() * total, fmt = FORMATS[0];
     for (const f of FORMATS) { if ((x -= f.w) < 0) { fmt = f; break; } }
     const m = fmt.make(r);
     const map = 'classic';
     const found = [];
-    for (let seed = 1 + Math.floor(r() * 5000), n = 0; n < 160 && found.length < 6; seed++, n++) {
+    for (let seed = 1 + Math.floor(r() * 5000), n = 0; n < 220 && found.length < 6; seed++, n++) {
       const res = simulate(m.mode, map, m.ids, seed);
       if (res && res.winner >= 0 && res.t >= MIN_T && res.t <= MAX_T) found.push(Object.assign({ seed }, res));
     }
