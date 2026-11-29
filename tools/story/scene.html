@@ -306,6 +306,35 @@ function pushChar(ch, t) {
   return base;
 }
 
+// ------------------------------------------------------------------ set pieces
+// Town fountain: two-tier octagonal stone fountain with animated water jets and falling streams.
+function pushFace(pts, col, e, bias = 0) {
+  const ctr = mul(pts.reduce((m, q) => add(m, q), V(0, 0, 0)), 1 / pts.length);
+  const n = norm(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])));
+  if (dot(n, sub(cam.pos, ctr)) <= 0) return;
+  polys.push({ pts, n, col, e, ctr, depth: Math.hypot(...sub(ctr, cam.pos)) + bias });
+}
+function pushOct(c, r, y0, y1, side, top, topE) { // 8-sided prism
+  const P = (k, y) => add(c, V(Math.cos(k * Math.PI / 4 + Math.PI / 8) * r, y, Math.sin(k * Math.PI / 4 + Math.PI / 8) * r));
+  for (let k = 0; k < 8; k++) pushFace([P(k, y0), P(k + 1, y0), P(k + 1, y1), P(k, y1)].reverse(), side);
+  pushFace(Array.from({ length: 8 }, (_, k) => P(7 - k, y1)), top, topE, 0.4);
+}
+function pushFountain(at, t) {
+  const stone = hex('#e3dccb'), dark = hex('#bfb39c'), water = hex('#3fb6ff'), foam = hex('#e6f7ff');
+  pushOct(at, 2.35, 0, .12, dark, dark);
+  pushOct(at, 2.1, .12, .62, stone, water, true);     // basin (its top is the water)
+  pushOct(at, .42, .62, 1.38, stone, stone);           // column
+  pushOct(at, 1.05, 1.38, 1.62, stone, water, true);   // upper bowl
+  pushOct(at, .24, 1.62, 2.05, dark, dark);            // spout
+  const D = (x, y, z, sz, col) => pushBox({ c: add(at, V(x, y, z)), h: V(sz, sz, sz), col, e: true });
+  for (let k = 0; k < 8; k++) {
+    const a = k * Math.PI / 4 + .2;
+    for (let n = 0; n < 6; n++) { const ph = (t * 1.1 + n / 6 + k * .13) % 1, r = ph * .95; D(Math.cos(a) * r, 2.1 + ph * 1.0 - ph * ph * 1.5, Math.sin(a) * r, .05, foam); }
+    for (let n = 0; n < 4; n++) { const ph = (t * 1.6 + n / 4 + k * .37) % 1, r = 1.1 + ph * .4; D(Math.cos(a) * r, 1.6 - ph * .95, Math.sin(a) * r, .06, water); }
+  }
+}
+const mix = (a, b2, k) => [lerp(a[0], b2[0], k), lerp(a[1], b2[1], k), lerp(a[2], b2[2], k)];
+
 // ------------------------------------------------------------------ the town
 let town = [], lamps = [], stars = [];
 function buildTown(seed) {
@@ -453,6 +482,11 @@ function shot(b, t, dur) {
       break;
     }
     case 'alone': {
+      if (b.set === 'fountain') { // me (and the pet) facing the fountain, seen from behind
+        chars.push(mine({ action: act || 'idle', mood: mood || 'blank', yaw: Math.PI - .3, x: .95, z: 2.3 }));
+        setCam(V(-1.2 + k * .8, 4.4 - push * .4, 9.8 - push), V(.35, 1.1, -1.6), 50);
+        break;
+      }
       chars.push(mine({ action: act || 'sad', mood: mood || 'sad' }));
       if (others) for (let i = 0; i < 6; i++) chars.push(npc(i, { x: -4 + i * 1.6, z: -16 - (i % 2) * 2, yaw: 0, action: b.othersAction || 'cheer', mood: 'happy', prop: PROPS[b.othersProp] ? b.othersProp : null }));
       setCam(V(-1.5 + k, 6.5 - push, 13 - push * 2), V(0, 1, -2), 50);
@@ -511,6 +545,7 @@ window.draw = (t) => {
   }
   drawTown();
   for (const ch of chars) { if (b.fx === 'bang' && lt > 0.08) ch.petGone = true; if (b.petGone) ch.petGone = true; pushChar(ch, lt); }
+  if (b.set === 'fountain') pushFountain(V(0, 0, -2.4), lt);
   lampGlow();
   polys.sort((a, b2) => b2.depth - a.depth);
   for (const p of polys) p.glow ? drawGlow(p.glow) : drawPoly(p);

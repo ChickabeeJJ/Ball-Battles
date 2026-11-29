@@ -23,7 +23,7 @@ const durOf = (f) => parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_e
 // 7% to ~119 Hz (spec: 115-125 Hz), casual ~155 wpm, dry, gentle compression, no reverb, no music.
 // ElevenLabs text-to-speech (used when ELEVENLABS_API_KEY is set). Voice: STORY_ELEVEN_VOICE (a voice id).
 async function eleven(text, out) {
-  const voice = process.env.STORY_ELEVEN_VOICE || 'pNInz6obpgDQGcFmaJgB'; // "Adam" (premade)
+  const voice = process.env.STORY_ELEVEN_VOICE || 'TX3LPaxmHKxFdv7VOQHJ'; // "Liam": young, energetic (premade)
   const body = { text, model_id: process.env.STORY_ELEVEN_MODEL || 'eleven_multilingual_v2',
     voice_settings: { stability: +(process.env.STORY_ELEVEN_STABILITY || 0.35), similarity_boost: 0.8, style: +(process.env.STORY_ELEVEN_STYLE || 0.45), use_speaker_boost: true, speed: +(process.env.STORY_ELEVEN_SPEED || 1.05) } };
   for (let attempt = 0; attempt < 4; attempt++) {
@@ -83,6 +83,16 @@ for (const [i, b] of story.beats.entries()) {
   t += dur + GAP + hold;
 }
 const TOTAL = t + 0.9;
+// sound effects: an explosion on every "bang" beat (synthesised: crack + rumble + sub boom)
+const sfx = [];
+story.beats.forEach((b, i) => {
+  if (b.fx !== 'bang') return;
+  const f = path.join(tmp, `boom${i}.wav`);
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'anoisesrc=color=white:d=0.25:a=1:seed=7', '-f', 'lavfi', '-i', 'anoisesrc=color=brown:d=2.2:a=1:seed=3', '-f', 'lavfi', '-i', 'sine=f=46:d=1.6',
+    '-filter_complex', '[0:a]highpass=f=900,afade=t=out:st=0:d=0.25,volume=0.9[c];[1:a]lowpass=f=700,afade=t=out:st=0.05:d=2.1,volume=2.6[r];[2:a]afade=t=out:st=0:d=1.6,volume=1.3[s];[c][r][s]amix=inputs=3:normalize=0,alimiter=limit=0.95,aresample=' + SR,
+    '-ac', '1', f]);
+  sfx.push({ file: f, at: beats[i].start + 0.02 });
+});
 beats[beats.length - 1].end = TOTAL;
 // word timing inside each clip, weighted by word length (+ a little for punctuation pauses)
 for (const b of beats) {
@@ -150,6 +160,7 @@ await browser.close(); server.close();
 const ain = [], parts = [], voice = [];
 let idx = 0, mIdx = -1;
 if (music) { ain.push('-stream_loop', '-1', '-i', music); mIdx = idx++; parts.push(`[${mIdx}:a]aresample=${SR},volume=${process.env.STORY_MUSIC_VOL || 0.35},afade=t=in:d=1.2,afade=t=out:st=${(TOTAL - 1).toFixed(2)}:d=1[m]`); }
+for (const x of sfx) { ain.push('-i', x.file); parts.push(`[${idx}:a]aresample=${SR},volume=${process.env.STORY_SFX_VOL || 0.9},adelay=${Math.round(x.at * 1000)}[v${idx}]`); voice.push(`[v${idx}]`); idx++; }
 for (const b of beats) if (b.file) { ain.push('-i', b.file); parts.push(`[${idx}:a]aresample=${SR},adelay=${Math.round(b.start * 1000)}[v${idx}]`); voice.push(`[v${idx}]`); idx++; }
 let fc;
 if (!voice.length && !music) { ain.push('-f', 'lavfi', '-i', `anullsrc=r=${SR}:cl=mono`); fc = '[0:a]anull[a]'; }
@@ -163,6 +174,6 @@ const meas = spawnSync('ffmpeg', ['-hide_banner', '-i', mixWav, '-af', 'loudnorm
 let gain = 0; try { gain = -14 - parseFloat(JSON.parse(meas.slice(meas.lastIndexOf('{'))).input_i); if (!isFinite(gain)) gain = 0; } catch {}
 fs.mkdirSync(path.dirname(path.resolve(outFile)), { recursive: true });
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(FPS), '-i', path.join(tmp, '%05d.jpg'), '-i', mixWav, '-af', `volume=${gain.toFixed(2)}dB,alimiter=limit=0.84:level=false`,
-  '-map', '0:v', '-map', '1:a', '-t', TOTAL.toFixed(3), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', String(FPS), '-ac', '1', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', outFile]);
+  '-map', '0:v', '-map', '1:a', '-t', TOTAL.toFixed(3), '-vf', `eq=saturation=${process.env.STORY_SATURATION || 1.4}:contrast=1.05`, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', String(FPS), '-ac', '1', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', outFile]);
 if (!process.env.KEEP_FRAMES) fs.rmSync(tmp, { recursive: true, force: true });
 console.log(JSON.stringify({ out: outFile, seconds: +TOTAL.toFixed(2), beats: beats.length }));
