@@ -41,5 +41,5 @@ console.log('caption:', caption);
 if (process.env.DRY_RUN) { console.log('dry run: not posting'); process.exit(0); }
 const res = await zernio(video, md, ['tiktok']);
 console.log('zernio:tiktok ok', JSON.stringify(res));
-posted.push({ id: story.id, at: new Date().toISOString(), post: res.id });
+posted.push({ id: story.id, at: new Date().toISOString(), post: res.id, slot: process.env.DUE_SLOT || null });
 fs.writeFileSync(path.join(OUT, 'posted.json'), JSON.stringify(posted, null, 1));
