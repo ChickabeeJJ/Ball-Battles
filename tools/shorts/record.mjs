@@ -106,8 +106,6 @@ await page.evaluate(({ W, H, spec }) => {
     text(vs, x + width(vs, px * 0.75) / 2, y + 4, px * 0.75, '#ffffff'); x += width(vs, px * 0.75) + gap;
     text(B1, x, y, px, col(b), { align: 'left' }); x += width(B1, px) + gap;
     BB.drawIcon(g, b.def.id, x + ic / 2, y, ic * k2);
-    // long fights play sped up, and say so (same as the game's own 1.5x / 2x button)
-    if (spec.speed > 1) g.globalAlpha = k2, text(`${spec.speed}x SPEED`, W / 2, 438, 30, '#8a7a62'), g.globalAlpha = 1;
   }
   function arena() {
     g.fillStyle = INK; g.fillRect(AX - 7, AY - 7, A + 14, A + 14);
@@ -182,9 +180,10 @@ while (fightFrames < MAX_FIGHT * FPS) {
   fightFrames++;
   const over = await page.evaluate(() => !!(BB.app.sim && BB.app.sim.over));
   if (over && overAt < 0) overAt = fightFrames;
-  if (overAt >= 0 && fightFrames - overAt > 1.2 * FPS) break; // let the K.O. / finisher play out a little
+  if (overAt >= 0 && fightFrames - overAt > 0.45 * FPS) break; // a beat on the K.O., then straight to the winner
 }
 await page.evaluate(() => BB.audio.play('win'));
+const outroAt = frame / FPS;
 for (let f = 0; f < Math.round(OUTRO * FPS); f++) await shoot('outro', f / FPS, true);
 const total = frame / FPS;
 
@@ -206,24 +205,33 @@ const sfx = path.join(tmp, 'sfx.wav');
 fs.writeFileSync(sfx, Buffer.from(wavB64, 'base64'));
 await browser.close(); server.close();
 
-// Narrator (optional): "<A> versus <B>... who wins?" spoken by Piper, an open-source offline TTS.
-// The workflow installs it and sets PIPER_MODEL; without it the video simply has no voice-over.
-let narr = null, narrDur = 0;
-if (process.env.PIPER_MODEL) {
+// Narrator (optional), spoken by Piper, an open-source offline TTS. The workflow installs it and sets
+// PIPER_MODEL; without it the video simply has no voice-over.
+//   intro:  "<A> versus <B>. Who wins?"   (two sentences, so Piper pauses naturally after the names)
+//   winner: "<W> wins!"                   (as the winner's name fades in)
+function speak(line, name) {
+  const raw = path.join(tmp, name + '_raw.wav'), out = path.join(tmp, name + '.wav');
+  execFileSync(process.env.PIPER_BIN || 'piper', ['--model', process.env.PIPER_MODEL, '--output_file', raw,
+    '--length_scale', process.env.PIPER_SPEED || '1.08', '--sentence_silence', '0.28'], { input: line, stdio: ['pipe', 'ignore', 'inherit'] });
+  // a touch deeper, keeping the formants so it stays clear (rubberband); fall back to a plain resample
+  const PITCH = +(process.env.PIPER_PITCH || 0.95);
+  const clean = `highpass=f=70,equalizer=f=250:t=q:w=1.2:g=-2,equalizer=f=3200:t=q:w=1:g=3,deesser=i=0.4`;
   try {
-    narr = path.join(tmp, 'narr.wav');
-    // two sentences, so Piper puts a short natural pause after the names
-    const line = `${spec.names[0]} versus ${spec.names[1]}. Who wins?`;
-    const raw = path.join(tmp, 'narr_raw.wav');
-    execFileSync(process.env.PIPER_BIN || 'piper', ['--model', process.env.PIPER_MODEL, '--output_file', raw,
-      '--length_scale', process.env.PIPER_SPEED || '1.08', '--sentence_silence', '0.28'], { input: line, stdio: ['pipe', 'ignore', 'inherit'] });
-    // deepen: drop the pitch ~2 semitones without changing the speed
-    const PITCH = +(process.env.PIPER_PITCH || 0.89);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-af', `aresample=48000,rubberband=pitch=${PITCH}:formant=preserved:pitchq=quality,${clean}`, out]);
+  } catch {
     const sr = parseInt(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=sample_rate', '-of', 'csv=p=0', raw]).toString(), 10);
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-af', `asetrate=${Math.round(sr * PITCH)},aresample=48000,atempo=${(1 / PITCH).toFixed(4)},bass=g=3:f=120`, narr]);
-    narrDur = parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', narr]).toString());
-    console.error(`narrator: "${line}" (${narrDur.toFixed(2)}s)`);
-  } catch (e) { console.error('narrator failed, continuing without voice-over:', e.message); narr = null; }
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-af', `asetrate=${Math.round(sr * PITCH)},aresample=48000,atempo=${(1 / PITCH).toFixed(4)},${clean}`, out]);
+  }
+  const dur = parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', out]).toString());
+  console.error(`narrator: "${line}" (${dur.toFixed(2)}s)`);
+  return { file: out, dur };
+}
+let narr = null, narrDur = 0, win = null;
+const WIN_AT = outroAt + 0.5; // when the winner's name appears on the card
+if (process.env.PIPER_MODEL) {
+  try { ({ file: narr, dur: narrDur } = speak(`${spec.names[0]} versus ${spec.names[1]}. Who wins?`, 'narr')); }
+  catch (e) { console.error('narrator failed, continuing without voice-over:', e.message); narr = null; }
+  try { win = speak(`${spec.winnerName} wins!`, 'win'); } catch (e) { console.error('winner line failed:', e.message); }
 }
 
 // Music bed: alternate the owner's two tracks, ducked under the narrator, faded out at the end.
@@ -235,13 +243,18 @@ let idx = 2;
 if (music) {
   args.push('-stream_loop', '-1', '-i', music);
   const duckEnd = narr ? (narrDur + 0.5).toFixed(2) : '0';
-  parts.push(`[${idx}:a]aresample=48000,volume='if(lt(t,${duckEnd}),0.10,0.30)':eval=frame,afade=t=out:st=${(total - 1).toFixed(2)}:d=1[m]`);
+  parts.push(`[${idx}:a]aresample=48000,volume='if(lt(t,${duckEnd})+between(t,${(WIN_AT - 0.2).toFixed(2)},${(WIN_AT + (win ? win.dur : 0) + 0.3).toFixed(2)}),0.10,0.30)':eval=frame,afade=t=out:st=${(total - 1).toFixed(2)}:d=1[m]`);
   mix.push('[m]'); idx++;
 }
 if (narr) {
   args.push('-i', narr);
-  parts.push(`[${idx}:a]aresample=48000,highpass=f=80,acompressor=threshold=0.2:ratio=3:attack=5:release=80,volume=2.2,adelay=200[n]`);
+  parts.push(`[${idx}:a]aresample=48000,acompressor=threshold=0.2:ratio=3:attack=5:release=80,volume=2.2,adelay=200[n]`);
   mix.push('[n]'); idx++;
+}
+if (win) {
+  args.push('-i', win.file);
+  parts.push(`[${idx}:a]aresample=48000,acompressor=threshold=0.2:ratio=3:attack=5:release=80,volume=2.2,adelay=${Math.round(WIN_AT * 1000)}[w]`);
+  mix.push('[w]'); idx++;
 }
 const fc = parts.join(';') + `;${mix.join('')}amix=inputs=${mix.length}:duration=first:normalize=0,alimiter=limit=0.95,loudnorm=I=-14:TP=-1.5:LRA=11[a]`;
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
