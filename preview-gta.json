@@ -1,0 +1,209 @@
+{
+ "id": "preview-gta",
+ "caption": "downloaded gta 6 and became an npc \ud83c\udfae\ud83d\udc80",
+ "hashtags": [
+  "inthistown",
+  "storytime",
+  "animation",
+  "fyp",
+  "gta6",
+  "gtavi",
+  "npc",
+  "brainrot"
+ ],
+ "trend": "GTA VI launch hype",
+ "time": "day",
+ "place": "city",
+ "beats": [
+  {
+   "say": "In this town,",
+   "shot": "town",
+   "place": "city"
+  },
+  {
+   "say": "everyone is playing GTA six.",
+   "shot": "crowd",
+   "action": "hold",
+   "prop": "gamepad",
+   "mood": "happy"
+  },
+  {
+   "say": "One hand on the controller.",
+   "shot": "them",
+   "place": "supermarket",
+   "sign": "SUPERMARKET",
+   "who": 3,
+   "prop": "gamepad",
+   "mood": "smug"
+  },
+  {
+   "say": "The other hand doing their actual job.",
+   "shot": "them",
+   "who": 3,
+   "action": "point",
+   "mood": "neutral"
+  },
+  {
+   "say": "The bus driver hasn't looked at the road in nine days.",
+   "shot": "town",
+   "place": "city",
+   "action": "run",
+   "mood": "happy"
+  },
+  {
+   "say": "Except me.",
+   "shot": "me",
+   "place": "bedroom",
+   "sign": "SOON",
+   "mood": "blank"
+  },
+  {
+   "say": "I'm still downloading.",
+   "shot": "closeup",
+   "prop": "laptop",
+   "mood": "blank"
+  },
+  {
+   "say": "Ninety nine percent. For four days.",
+   "shot": "me",
+   "prop": "laptop",
+   "action": "hold",
+   "mood": "angry"
+  },
+  {
+   "say": "My mom said it's not that serious.",
+   "shot": "them",
+   "who": 7,
+   "mood": "neutral"
+  },
+  {
+   "say": "She has two hundred hours.",
+   "shot": "them",
+   "who": 7,
+   "prop": "gamepad",
+   "mood": "smug"
+  },
+  {
+   "say": "So I went to the gym to touch grass.",
+   "shot": "crowd",
+   "place": "gym",
+   "sign": "NO DAYS OFF",
+   "action": "cheer",
+   "prop": "dumbbell"
+  },
+  {
+   "say": "Everyone was bench pressing with one arm.",
+   "shot": "them",
+   "who": 2,
+   "prop": "dumbbell",
+   "mood": "smug"
+  },
+  {
+   "say": "And robbing a bank with the other.",
+   "shot": "closeup",
+   "mood": "shocked",
+   "action": "shocked"
+  },
+  {
+   "say": "Then my phone buzzed.",
+   "shot": "me",
+   "prop": "phone",
+   "mood": "neutral"
+  },
+  {
+   "say": "One hundred percent.",
+   "shot": "closeup",
+   "prop": "phone",
+   "mood": "happy"
+  },
+  {
+   "say": "I sprinted home so fast I got a speeding ticket.",
+   "shot": "street",
+   "place": "city",
+   "action": "run"
+  },
+  {
+   "say": "I pressed start.",
+   "shot": "me",
+   "place": "bedroom",
+   "prop": "gamepad",
+   "mood": "happy",
+   "time": "night"
+  },
+  {
+   "say": "And the screen sucked me in.",
+   "shot": "closeup",
+   "fx": "bang",
+   "mood": "shocked",
+   "action": "shocked",
+   "hold": 0.3
+  },
+  {
+   "say": "Now I live in Vice City.",
+   "shot": "town",
+   "place": "city",
+   "time": "sunset",
+   "action": "walk"
+  },
+  {
+   "say": "Lucia looked at me.",
+   "shot": "them",
+   "who": 5,
+   "prop": "sunglasses",
+   "mood": "smug"
+  },
+  {
+   "say": "I looked at Lucia.",
+   "shot": "closeup",
+   "mood": "shocked"
+  },
+  {
+   "say": "She said, why is this NPC staring at me?",
+   "shot": "them",
+   "who": 5,
+   "prop": "sunglasses",
+   "mood": "angry"
+  },
+  {
+   "say": "Then she stole my car.",
+   "shot": "them",
+   "who": 5,
+   "action": "run",
+   "mood": "smug"
+  },
+  {
+   "say": "I don't have a car.",
+   "shot": "closeup",
+   "mood": "blank"
+  },
+  {
+   "say": "She stole it anyway.",
+   "shot": "me",
+   "action": "shrug",
+   "mood": "blank"
+  },
+  {
+   "say": "Now I have five stars and no car.",
+   "shot": "crowd",
+   "action": "run",
+   "mood": "angry"
+  },
+  {
+   "say": "Back home, my mom is playing as me.",
+   "shot": "them",
+   "place": "bedroom",
+   "who": 7,
+   "prop": "gamepad",
+   "mood": "smug",
+   "time": "night"
+  },
+  {
+   "say": "I'm doing better than I've ever done.",
+   "shot": "closeup",
+   "place": "city",
+   "time": "sunset",
+   "mood": "cry",
+   "hold": 0.8
+  }
+ ]
+}
