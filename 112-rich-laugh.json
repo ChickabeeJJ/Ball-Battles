@@ -1,0 +1,189 @@
+{
+ "id": "112-rich-laugh",
+ "caption": "the rich laughed at us training. bad idea \ud83c\udfcb\ufe0f\ud83d\udc80",
+ "hashtags": [
+  "inthistown",
+  "storytime",
+  "animation",
+  "fyp",
+  "gymtok",
+  "grind",
+  "rich",
+  "funny"
+ ],
+ "time": "day",
+ "place": "gym",
+ "beats": [
+  {
+   "say": "In this town,",
+   "shot": "town",
+   "place": "city"
+  },
+  {
+   "say": "the rich get richer every time they laugh at someone working hard.",
+   "shot": "crowd",
+   "place": "city",
+   "prop": "tophat",
+   "action": "clap",
+   "mood": "smug"
+  },
+  {
+   "say": "So they built balconies over the gym.",
+   "shot": "crowd",
+   "place": "gym",
+   "prop": "tophat",
+   "mood": "smug"
+  },
+  {
+   "say": "Every morning they watch us train.",
+   "shot": "crowd",
+   "place": "gym",
+   "action": "pushup"
+  },
+  {
+   "say": "And laugh.",
+   "shot": "them",
+   "who": 2,
+   "prop": "tophat",
+   "mood": "happy",
+   "action": "clap"
+  },
+  {
+   "say": "And get richer.",
+   "shot": "them",
+   "who": 2,
+   "prop": "money",
+   "mood": "smug"
+  },
+  {
+   "say": "Except me. I'm not rich.",
+   "shot": "me",
+   "mood": "blank"
+  },
+  {
+   "say": "I'm the guy on the treadmill.",
+   "shot": "street",
+   "place": "gym",
+   "action": "run"
+  },
+  {
+   "say": "Every rep, they laugh harder.",
+   "shot": "crowd",
+   "prop": "tophat",
+   "action": "clap",
+   "mood": "happy"
+  },
+  {
+   "say": "Every rep, they buy another yacht.",
+   "shot": "them",
+   "who": 5,
+   "prop": "tophat",
+   "mood": "smug"
+  },
+  {
+   "say": "One of them laughed so hard he bought the moon.",
+   "shot": "them",
+   "who": 5,
+   "prop": "tophat",
+   "action": "cheer",
+   "mood": "happy"
+  },
+  {
+   "say": "Then they sprayed us with energy drinks from the balcony.",
+   "shot": "crowd",
+   "prop": "energydrink",
+   "action": "cheer",
+   "mood": "smug"
+  },
+  {
+   "say": "Just to clown on us.",
+   "shot": "closeup",
+   "mood": "angry"
+  },
+  {
+   "say": "So I trained harder.",
+   "shot": "me",
+   "action": "pushup"
+  },
+  {
+   "say": "Ten years.",
+   "shot": "me",
+   "prop": "dumbbell",
+   "action": "cheer",
+   "mood": "angry"
+  },
+  {
+   "say": "I got so strong, I lifted the whole gym.",
+   "shot": "me",
+   "place": "city",
+   "action": "cheer",
+   "mood": "angry"
+  },
+  {
+   "say": "With the balconies still on it.",
+   "shot": "crowd",
+   "place": "city",
+   "prop": "tophat",
+   "action": "shocked",
+   "mood": "shocked"
+  },
+  {
+   "say": "The rich went very quiet.",
+   "shot": "them",
+   "place": "city",
+   "who": 5,
+   "prop": "tophat",
+   "mood": "shocked"
+  },
+  {
+   "say": "I carried them to the beach.",
+   "shot": "street",
+   "place": "beach",
+   "action": "walk"
+  },
+  {
+   "say": "And put them in the sea.",
+   "shot": "alone",
+   "place": "beach",
+   "mood": "smug",
+   "time": "sunset"
+  },
+  {
+   "say": "The gym floated away.",
+   "shot": "closeup",
+   "place": "beach",
+   "mood": "blank"
+  },
+  {
+   "say": "And I laughed.",
+   "shot": "me",
+   "place": "beach",
+   "action": "clap",
+   "mood": "happy"
+  },
+  {
+   "say": "Now I'm the richest man in town.",
+   "shot": "me",
+   "place": "city",
+   "prop": "tophat",
+   "mood": "smug",
+   "time": "day"
+  },
+  {
+   "say": "I bought the moon back.",
+   "shot": "closeup",
+   "place": "city",
+   "prop": "tophat",
+   "mood": "happy"
+  },
+  {
+   "say": "It's mid.",
+   "shot": "me",
+   "place": "city",
+   "prop": "tophat",
+   "action": "shrug",
+   "mood": "blank",
+   "hold": 0.8
+  }
+ ]
+}

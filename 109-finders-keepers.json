@@ -1,0 +1,185 @@
+{
+ "id": "109-finders-keepers",
+ "caption": "in this town anything you find becomes yours \ud83d\ude2d",
+ "hashtags": [
+  "inthistown",
+  "storytime",
+  "animation",
+  "fyp",
+  "finderskeepers",
+  "funny",
+  "comedy"
+ ],
+ "time": "day",
+ "place": "street",
+ "beats": [
+  {
+   "say": "In this town,",
+   "shot": "town"
+  },
+  {
+   "say": "anything you find becomes yours.",
+   "shot": "crowd",
+   "action": "cheer",
+   "prop": "gift"
+  },
+  {
+   "say": "Find a coin? Yours.",
+   "shot": "them",
+   "who": 2,
+   "prop": "money",
+   "mood": "happy"
+  },
+  {
+   "say": "Find a dog? Yours.",
+   "shot": "them",
+   "who": 3,
+   "gender": "f",
+   "prop": "dog",
+   "mood": "happy"
+  },
+  {
+   "say": "Find someone's car keys? Enjoy your new car.",
+   "shot": "them",
+   "place": "city",
+   "who": 5,
+   "prop": "key",
+   "mood": "smug"
+  },
+  {
+   "say": "Except I never find anything.",
+   "shot": "me",
+   "mood": "sad"
+  },
+  {
+   "say": "So I started looking harder.",
+   "shot": "me",
+   "action": "think",
+   "mood": "angry"
+  },
+  {
+   "say": "Under my bed.",
+   "shot": "closeup",
+   "place": "bedroom",
+   "mood": "blank"
+  },
+  {
+   "say": "In the forest.",
+   "shot": "alone",
+   "place": "forest",
+   "mood": "blank"
+  },
+  {
+   "say": "Inside the supermarket freezer.",
+   "shot": "me",
+   "place": "supermarket",
+   "mood": "shocked"
+  },
+  {
+   "say": "Nothing.",
+   "shot": "closeup",
+   "place": "supermarket",
+   "mood": "cry"
+  },
+  {
+   "say": "Then I found a wallet.",
+   "shot": "me",
+   "place": "street",
+   "prop": "money",
+   "mood": "shocked"
+  },
+  {
+   "say": "Then I found the car that matched the wallet.",
+   "shot": "me",
+   "place": "city",
+   "prop": "key",
+   "mood": "happy"
+  },
+  {
+   "say": "Then I found the mayor.",
+   "shot": "me",
+   "place": "park",
+   "mood": "shocked"
+  },
+  {
+   "say": "Asleep on a bench.",
+   "shot": "them",
+   "place": "park",
+   "who": 4,
+   "action": "sleep",
+   "mood": "blank"
+  },
+  {
+   "say": "The mayor is mine now.",
+   "shot": "both",
+   "place": "park",
+   "who": 4,
+   "mood": "smug",
+   "otherMood": "sad"
+  },
+  {
+   "say": "He does my homework.",
+   "shot": "them",
+   "who": 4,
+   "prop": "pencil",
+   "mood": "sad"
+  },
+  {
+   "say": "He carries my backpack.",
+   "shot": "them",
+   "who": 4,
+   "prop": "box",
+   "mood": "cry"
+  },
+  {
+   "say": "He signed a law that says I'm the mayor.",
+   "shot": "me",
+   "prop": "crown",
+   "action": "cheer",
+   "mood": "happy"
+  },
+  {
+   "say": "Then I took a nap in the park.",
+   "shot": "alone",
+   "place": "park",
+   "action": "sleep",
+   "mood": "blank"
+  },
+  {
+   "say": "And a toddler found me.",
+   "shot": "closeup",
+   "place": "park",
+   "mood": "shocked",
+   "action": "shocked"
+  },
+  {
+   "say": "I'm hers now.",
+   "shot": "me",
+   "place": "park",
+   "mood": "cry"
+  },
+  {
+   "say": "I live in her backpack.",
+   "shot": "closeup",
+   "place": "bedroom",
+   "mood": "blank"
+  },
+  {
+   "say": "She traded me for a juice box.",
+   "shot": "them",
+   "place": "supermarket",
+   "who": 8,
+   "gender": "f",
+   "prop": "energydrink",
+   "mood": "happy"
+  },
+  {
+   "say": "The juice box is the mayor now.",
+   "shot": "crowd",
+   "place": "street",
+   "action": "clap",
+   "prop": "energydrink",
+   "hold": 0.8
+  }
+ ]
+}

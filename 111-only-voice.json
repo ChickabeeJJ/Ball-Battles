@@ -1,0 +1,183 @@
+{
+ "id": "111-only-voice",
+ "caption": "i'm the only person in town allowed to talk \ud83e\udd2b",
+ "hashtags": [
+  "inthistown",
+  "storytime",
+  "animation",
+  "fyp",
+  "silent",
+  "funny",
+  "comedy"
+ ],
+ "time": "day",
+ "place": "street",
+ "beats": [
+  {
+   "say": "In this town,",
+   "shot": "town"
+  },
+  {
+   "say": "nobody is allowed to speak.",
+   "shot": "crowd",
+   "action": "idle",
+   "mood": "blank"
+  },
+  {
+   "say": "Except me.",
+   "shot": "me",
+   "mood": "smug"
+  },
+  {
+   "say": "Everyone talks with their eyebrows.",
+   "shot": "them",
+   "who": 2,
+   "mood": "angry"
+  },
+  {
+   "say": "Teachers teach with their eyebrows.",
+   "shot": "them",
+   "place": "school",
+   "who": 6,
+   "gender": "f",
+   "mood": "smug",
+   "action": "point"
+  },
+  {
+   "say": "Couples break up with their eyebrows.",
+   "shot": "both",
+   "who": 3,
+   "gender": "f",
+   "mood": "cry",
+   "otherMood": "angry"
+  },
+  {
+   "say": "Because I'm the only one with a voice,",
+   "shot": "me",
+   "place": "city",
+   "mood": "neutral"
+  },
+  {
+   "say": "they made me the mayor.",
+   "shot": "me",
+   "place": "city",
+   "prop": "crown",
+   "mood": "happy",
+   "action": "cheer"
+  },
+  {
+   "say": "Then the news anchor.",
+   "shot": "me",
+   "place": "city",
+   "prop": "microphone",
+   "mood": "smug"
+  },
+  {
+   "say": "Then the entire school choir.",
+   "shot": "me",
+   "place": "school",
+   "prop": "microphone",
+   "mood": "happy",
+   "action": "dance"
+  },
+  {
+   "say": "I read every bedtime story in town.",
+   "shot": "me",
+   "place": "bedroom",
+   "prop": "book",
+   "mood": "blank",
+   "time": "night"
+  },
+  {
+   "say": "Every night. Four thousand kids.",
+   "shot": "alone",
+   "place": "street",
+   "mood": "sad",
+   "time": "night"
+  },
+  {
+   "say": "One voice.",
+   "shot": "closeup",
+   "place": "street",
+   "mood": "cry",
+   "time": "night"
+  },
+  {
+   "say": "Then I lost my voice.",
+   "shot": "closeup",
+   "place": "street",
+   "mood": "shocked",
+   "time": "day"
+  },
+  {
+   "say": "Total silence.",
+   "shot": "alone",
+   "others": true,
+   "othersAction": "idle",
+   "mood": "blank"
+  },
+  {
+   "say": "The town panicked.",
+   "shot": "crowd",
+   "action": "run",
+   "mood": "shocked"
+  },
+  {
+   "say": "Eyebrows everywhere.",
+   "shot": "crowd",
+   "action": "shocked",
+   "mood": "angry"
+  },
+  {
+   "say": "Someone had to speak.",
+   "shot": "me",
+   "action": "think",
+   "mood": "neutral"
+  },
+  {
+   "say": "A baby in the supermarket opened its mouth.",
+   "shot": "them",
+   "place": "supermarket",
+   "who": 8,
+   "gender": "f",
+   "mood": "shocked"
+  },
+  {
+   "say": "And said one word.",
+   "shot": "closeup",
+   "place": "supermarket",
+   "mood": "shocked"
+  },
+  {
+   "say": "Taxes.",
+   "shot": "crowd",
+   "place": "supermarket",
+   "action": "shocked",
+   "mood": "shocked",
+   "hold": 0.3
+  },
+  {
+   "say": "The baby is the mayor now.",
+   "shot": "them",
+   "place": "city",
+   "who": 8,
+   "gender": "f",
+   "prop": "crown",
+   "mood": "smug"
+  },
+  {
+   "say": "I talk with my eyebrows.",
+   "shot": "closeup",
+   "place": "city",
+   "mood": "angry"
+  },
+  {
+   "say": "My eyebrows are so tired.",
+   "shot": "me",
+   "place": "city",
+   "action": "sad",
+   "mood": "sad",
+   "hold": 0.8
+  }
+ ]
+}

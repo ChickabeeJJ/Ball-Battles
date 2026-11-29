@@ -1,0 +1,165 @@
+{
+ "id": "110-late-keys",
+ "caption": "my keys chased me across town \ud83d\udd11\ud83d\ude30",
+ "hashtags": [
+  "inthistown",
+  "storytime",
+  "animation",
+  "fyp",
+  "keys",
+  "chase",
+  "funny"
+ ],
+ "time": "day",
+ "place": "street",
+ "beats": [
+  {
+   "say": "In this town,",
+   "shot": "town"
+  },
+  {
+   "say": "if you're late, your keys chase you.",
+   "shot": "crowd",
+   "action": "run",
+   "mood": "shocked"
+  },
+  {
+   "say": "That's why nobody here is ever late.",
+   "shot": "crowd",
+   "action": "clap",
+   "mood": "smug"
+  },
+  {
+   "say": "Except me.",
+   "shot": "me",
+   "mood": "blank"
+  },
+  {
+   "say": "I was one minute late for school.",
+   "shot": "me",
+   "place": "school",
+   "mood": "shocked"
+  },
+  {
+   "say": "My keys climbed out of my pocket.",
+   "shot": "closeup",
+   "place": "school",
+   "prop": "key",
+   "mood": "shocked"
+  },
+  {
+   "say": "And started running. At me.",
+   "shot": "street",
+   "place": "school",
+   "action": "run"
+  },
+  {
+   "say": "I ran through the city.",
+   "shot": "street",
+   "place": "city",
+   "action": "run"
+  },
+  {
+   "say": "They took a taxi.",
+   "shot": "town",
+   "place": "city",
+   "action": "run"
+  },
+  {
+   "say": "I hid in the supermarket.",
+   "shot": "me",
+   "place": "supermarket",
+   "action": "sad",
+   "mood": "shocked"
+  },
+  {
+   "say": "They were waiting at checkout.",
+   "shot": "closeup",
+   "place": "supermarket",
+   "mood": "cry"
+  },
+  {
+   "say": "I ran into the forest.",
+   "shot": "street",
+   "place": "forest",
+   "action": "run"
+  },
+  {
+   "say": "They followed me through the snow.",
+   "shot": "street",
+   "place": "snow",
+   "action": "run"
+  },
+  {
+   "say": "They brought friends.",
+   "shot": "crowd",
+   "place": "snow",
+   "action": "run",
+   "mood": "angry",
+   "prop": "key"
+  },
+  {
+   "say": "The car keys. The house keys.",
+   "shot": "crowd",
+   "place": "snow",
+   "action": "run",
+   "mood": "angry",
+   "prop": "key"
+  },
+  {
+   "say": "The weird little key nobody knows what it opens.",
+   "shot": "closeup",
+   "place": "snow",
+   "prop": "key",
+   "mood": "shocked"
+  },
+  {
+   "say": "I couldn't run anymore.",
+   "shot": "alone",
+   "place": "snow",
+   "action": "sad",
+   "mood": "cry"
+  },
+  {
+   "say": "So I turned around to face them.",
+   "shot": "me",
+   "place": "snow",
+   "action": "point",
+   "mood": "angry"
+  },
+  {
+   "say": "They weren't chasing me.",
+   "shot": "closeup",
+   "place": "snow",
+   "mood": "blank"
+  },
+  {
+   "say": "They were running away.",
+   "shot": "crowd",
+   "place": "snow",
+   "action": "run",
+   "mood": "shocked"
+  },
+  {
+   "say": "From my house.",
+   "shot": "me",
+   "place": "snow",
+   "mood": "shocked",
+   "action": "shocked"
+  },
+  {
+   "say": "Which was chasing all of us.",
+   "shot": "town",
+   "place": "snow",
+   "action": "run",
+   "mood": "shocked"
+  },
+  {
+   "say": "It's late too.",
+   "shot": "closeup",
+   "place": "snow",
+   "mood": "blank",
+   "hold": 0.8
+  }
+ ]
+}

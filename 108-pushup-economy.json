@@ -1,0 +1,182 @@
+{
+ "id": "108-pushup-economy",
+ "caption": "every push-up pays a dollar\u2026 but there's a catch \ud83d\udc80\ud83d\udcaa",
+ "hashtags": [
+  "inthistown",
+  "storytime",
+  "animation",
+  "fyp",
+  "pushups",
+  "gymtok",
+  "funny",
+  "comedy"
+ ],
+ "time": "day",
+ "place": "street",
+ "beats": [
+  {
+   "say": "In this town,",
+   "shot": "town"
+  },
+  {
+   "say": "every push-up pays you one dollar.",
+   "shot": "crowd",
+   "place": "gym",
+   "action": "pushup"
+  },
+  {
+   "say": "So everyone does push-ups. All day.",
+   "shot": "crowd",
+   "place": "street",
+   "action": "pushup"
+  },
+  {
+   "say": "The baker does push-ups instead of baking.",
+   "shot": "them",
+   "place": "shop",
+   "sign": "BAKERY",
+   "who": 1,
+   "action": "pushup"
+  },
+  {
+   "say": "The bus driver does push-ups instead of driving.",
+   "shot": "town",
+   "action": "pushup"
+  },
+  {
+   "say": "Except me.",
+   "shot": "me",
+   "mood": "blank"
+  },
+  {
+   "say": "I don't do push-ups.",
+   "shot": "closeup",
+   "mood": "smug"
+  },
+  {
+   "say": "So now a loaf of bread costs four million dollars.",
+   "shot": "me",
+   "place": "shop",
+   "sign": "BAKERY",
+   "prop": "bread",
+   "mood": "shocked"
+  },
+  {
+   "say": "My mom is a millionaire.",
+   "shot": "them",
+   "place": "bedroom",
+   "who": 7,
+   "gender": "f",
+   "action": "pushup"
+  },
+  {
+   "say": "She did push-ups through my whole graduation.",
+   "shot": "closeup",
+   "place": "bedroom",
+   "mood": "angry"
+  },
+  {
+   "say": "Then the bank got robbed.",
+   "shot": "town",
+   "place": "city",
+   "action": "run",
+   "mood": "smug"
+  },
+  {
+   "say": "The robbers escaped doing push-ups.",
+   "shot": "crowd",
+   "place": "city",
+   "action": "pushup",
+   "mood": "smug"
+  },
+  {
+   "say": "The cops chased them.",
+   "shot": "crowd",
+   "place": "city",
+   "action": "pushup",
+   "mood": "angry"
+  },
+  {
+   "say": "Also doing push-ups.",
+   "shot": "closeup",
+   "place": "city",
+   "mood": "blank"
+  },
+  {
+   "say": "Nobody moved more than a meter in three days.",
+   "shot": "alone",
+   "place": "city",
+   "others": true,
+   "othersAction": "pushup",
+   "mood": "blank"
+  },
+  {
+   "say": "So the mayor banned push-ups forever.",
+   "shot": "them",
+   "who": 4,
+   "mood": "angry",
+   "action": "point"
+  },
+  {
+   "say": "All the push-up money turned back into sweat.",
+   "shot": "crowd",
+   "place": "street",
+   "action": "sad",
+   "mood": "cry"
+  },
+  {
+   "say": "Everyone was broke.",
+   "shot": "alone",
+   "others": true,
+   "othersAction": "sad",
+   "mood": "neutral"
+  },
+  {
+   "say": "Except me.",
+   "shot": "closeup",
+   "mood": "smug"
+  },
+  {
+   "say": "I still had my allowance. Two whole dollars.",
+   "shot": "me",
+   "prop": "money",
+   "mood": "happy",
+   "action": "hold"
+  },
+  {
+   "say": "I'm the richest man in town now.",
+   "shot": "me",
+   "prop": "tophat",
+   "action": "cheer",
+   "mood": "happy"
+  },
+  {
+   "say": "The mayor works for me.",
+   "shot": "both",
+   "who": 4,
+   "otherMood": "sad",
+   "mood": "smug",
+   "prop": "tophat"
+  },
+  {
+   "say": "Yesterday he did a push-up in his sleep.",
+   "shot": "them",
+   "who": 4,
+   "action": "pushup"
+  },
+  {
+   "say": "He owes me a dollar.",
+   "shot": "closeup",
+   "prop": "tophat",
+   "mood": "smug"
+  },
+  {
+   "say": "He'll be paying it off until he's ninety.",
+   "shot": "me",
+   "prop": "tophat",
+   "action": "shrug",
+   "mood": "smug",
+   "hold": 0.8
+  }
+ ]
+}
