@@ -1,0 +1,45 @@
+# "In this town" story format
+
+One JSON file per video in the `stories` branch, named `NNN-slug.json` (posted in name order).
+`posted.json` in the same branch lists what has gone out. The daily workflow (`.github/workflows/story.yml`)
+posts the next unposted story to TikTok.
+
+```json
+{
+  "id": "012-slug",
+  "caption": "in this town everyone ... except me 🧦",        // TikTok caption (hashtags are added)
+  "hashtags": ["inthistown", "storytime", "animation", "funny", "relatable", "fyp"],
+  "time": "day",                                           // day | sunset | night (start)
+  "beats": [                                                // one line of narration each: 22-30 beats, 150-175 words (~65-75 s)
+    { "say": "In this town,", "shot": "town" },
+    { "say": "everyone gets a free sandwich.", "shot": "crowd", "action": "cheer", "prop": "sandwich" },
+    { "say": "Except me.", "shot": "me", "mood": "blank" },
+    { "say": "There was a sock in it.", "shot": "closeup", "mood": "shocked", "action": "shocked", "prop": "sock", "hold": 0.6 }
+  ]
+}
+```
+
+Per beat (all optional except `say`):
+- `shot`: `town` (wide street, people walking) · `crowd` (everyone else, facing camera) · `me` · `closeup` (my face) ·
+  `alone` (me small on an empty street) · `them` (one other person; `who`: 0-11 picks who) · `both` (me + `who`) · `street` (me walking away)
+- `mood` (faces): `neutral` `blank` `happy` `sad` `cry` `shocked` `smug` `angry`
+- `action`: `idle` `walk` `run` `cheer` `dance` `jump` `wave` `sad` `shocked` `point` `spin` `shrug` `sleep` `eat` `hold` `think` `clap`
+- `prop` — held: sandwich sock pizza phone trophy balloon cake icecream book money burger cookie gift box basketball umbrella rock
+  coffee carrot fish banana flower key ticket hotdog guitar laptop donut apple medal shovel bread egg pencil potato leaf spoon ·
+  worn: crown partyhat tophat headphones · animal beside: dog cat pigeon duck
+- `others` (true/false): show the crowd in the background of `me` / `alone` / `street`; `othersAction`, `othersProp`, `otherMood`
+- `time`: `day` `sunset` `night` (carries over to later beats) · `weather`: `rain` `snow` or `null`
+- `hold`: extra seconds of silence after the line (use on the punchline)
+
+Writing rules: deadpan, absurd, clean (no sexual, violent, drug or mean content; nothing about real people
+or brands). Each video is a full story of about one minute with a real ending:
+1. Setup (4-5 beats): "In this town," / everyone has X (2-3 examples) / "Except me." / my weird version.
+2. How it goes for me (5-7 beats), getting sillier.
+3. I try to change it, or find out why (6-8 beats).
+4. A twist that reframes everything (3-5 beats), often warm or surprising.
+5. A conclusive ending plus one last deadpan line (2-3 beats; `hold` on the last).
+Write numbers as words. One short sentence or phrase per beat. Vary the shots; use `closeup` for reactions.
+
+## Voice (narrator only, no music)
+Piper `en_US-john-medium`: measured median F0 ~113 Hz (p10-p90 101-130 Hz), lifted 7% with formant-preserving
+pitch shift to ~119 Hz, ~155 words per minute, calm, deadpan, dry (no reverb), gentle compression, mono 48 kHz.

@@ -92,3 +92,11 @@ These go under **Settings → Secrets and variables → Actions → Variables**.
 - To make 2 videos a day instead of 3, delete one `cron:` line in the workflow.
 
 The schedule runs only from the repository's **default branch**.
+
+## Current setup (Nov 2026)
+
+- **Posting:** every 6 hours (UTC 01:07, 07:07, 13:07, 19:07) to YouTube through Zernio (`ZERNIO_API_KEY` secret). TikTok is off for ball fights.
+- **Matchups:** 1v1 on Classic only. Balls join in the order of the in-game Weapon menu (sorted by rarity): the first 8 start, and each time 35% of all pairs in the pool have been posted, the next 2 join. When every ball is in and every pair has been posted, a new cycle starts.
+- **Progress** is saved in `state.json` on the `shorts-state` branch. Delete that branch to start over from the first 8.
+- **Long fights** (most Common-vs-Common fights run 40–100s) play at 1.5x, 2x or 3x, labelled on screen, so every Short is about 30–40s.
+- **Narrator:** Piper `en_US-ryan-high`, pitched down slightly: "A versus B. Who wins?"
