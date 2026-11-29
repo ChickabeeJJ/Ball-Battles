@@ -1,4 +1,4 @@
-// PvP live matchmaking (CrazyGames only), same approach as Nexo TD: the free public PeerJS server
+// PvP live matchmaking, same approach as Nexo TD: the free public PeerJS server
 // introduces two online players through 10 shared "quick match" waiting slots, then they talk
 // peer to peer (WebRTC). Because every fight is seeded and deterministic, the two players only swap
 // names, ratings and squads (the host also picks the maps and seed); both screens then play the
@@ -61,7 +61,7 @@
     destroy(p) { if (p) try { p.destroy(); } catch (e) { /* gone */ } },
   };
 
-  BB.net = Net; // shared with the friend rooms (js/party.js)
+  BB.net = Net;
   const MM = (BB.match = {
     token: 0, searching: false, matched: false, host: null, client: null, probe: null, ids: null, t0: 0,
 
@@ -203,12 +203,11 @@
       if (iAmHost) MM.host = null; else MM.client = null;
       MM.stop();
       BB.ui.onClose = null; BB.ui.close();
-      BB.audio.play('unlock'); BB.sdk.happytime();
+      BB.audio.play('unlock');
       M.series = { mine: ids, theirs: opp.ids, maps, seed, foeRating: rating, foeName: name, round: 0, score: [0, 0], results: [], live: true, flip: !iAmHost };
       M.markLive(M.series); // leaving before the end counts as a loss (see M.checkAbandon)
       if (conn) BB.shoot.link(M.series, conn, keep);
       else Net.destroy(keep); // stand-in opponent: close the slot we were waiting in
-      if (conn) BB.sdk.updateRoom('m' + seed, false); // in a live 1v1 room (full)
       M.lineup();
     },
 

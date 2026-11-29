@@ -1,4 +1,4 @@
-// Trailers for CrazyGames (landscape 1920x1080 + portrait 1080x1620).
+// Trailers (landscape 1920x1080 + portrait 1080x1620).
 // Real gameplay at 1x (frame-stepped, so no dropped frames): a spread of balls, maps and modes,
 // ending on a knockout finisher. Opens on the cover (tools/art3.html), short punchy captions on top.
 // Usage: npx http-server -p 8080 . &  then  node tools/trailer2.mjs   (needs ffmpeg + a TTF at FONT)

@@ -1,4 +1,4 @@
-// App controller: boot, layout, game loop, input and CrazyGames lifecycle events.
+// App controller: boot, layout, game loop and input.
 (function () {
   const BB = window.BB;
   const $ = (id) => document.getElementById(id);
@@ -18,30 +18,17 @@
     last: 0,
     capture: /[?&]capture\b/.test(location.search),
 
-    // Loader: a thin bar that follows the real boot stages, then fades out.
+    // Loader: a plain bar that fills as each boot stage finishes, then disappears.
     loader: {
-      N: 5, stage: 0,
-      set(k) {
-        this.stage = Math.max(this.stage, k);
-        const f = document.getElementById('ldFill');
-        if (f) f.style.width = Math.round(Math.min(1, (this.stage + 1) / (this.N + 1)) * 100) + '%';
-      },
-      async done() {
-        const el = document.getElementById('loader');
-        if (!el) return;
-        const f = document.getElementById('ldFill'); if (f) f.style.width = '100%';
-        if (!App.capture) await new Promise((r) => setTimeout(r, 180));
-        el.classList.add('out');
-        setTimeout(() => el.remove(), 400);
-      },
+      N: 5,
+      set(k) { const f = document.getElementById('ldFill'); if (f) f.style.width = Math.min(100, (k / this.N) * 100) + '%'; },
+      done() { const el = document.getElementById('loader'); if (el) el.remove(); },
     },
 
     async boot() {
       App.loader.set(0);
-      await BB.sdk.init();
-      App.loader.set(1);
-      BB.sdk.loadingStart();
       BB.save.load();
+      App.loader.set(1);
       App.applyAudio();
       App.loader.set(2);
 
@@ -58,15 +45,10 @@
       App.toMenu();
       App.loader.set(4);
 
-      BB.sdk.on('adStart', () => { App.applyAudio(); });
-      BB.sdk.on('adEnd', () => { App.applyAudio(); App.last = performance.now(); });
-      BB.sdk.on('settings', () => App.applyAudio());
-
-      BB.sdk.loadingStop();
       if (!App.capture) requestAnimationFrame(App.frame);
       // music starts once the menu is up, so its download never competes with the game's own files
       setTimeout(() => BB.music.start(), 150);
-      await App.loader.done();
+      App.loader.done();
       // warm the icon cache in idle time after the menu is up, so loading isn't held up by it
       const ids = BB.ITEMS.filter((i) => i.cat !== 'hidden').map((i) => i.id);
       const warm = () => { const t0 = performance.now(); while (ids.length && performance.now() - t0 < 8) BB.icon(ids.shift()); if (ids.length) setTimeout(warm, 30); };
@@ -74,50 +56,18 @@
       BB.meta.refreshBadges();
       if (BB.season) BB.season.boot(); // events + season pass
       setInterval(() => BB.meta.playTick(), 1000); // daily playtime rewards
-      $('btnProfile').classList.toggle('hidden', !App.isCrazyGames());
       document.documentElement.classList.toggle('touch', matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window);
       document.querySelectorAll('[data-ico]').forEach((e) => { e.innerHTML = BB.ICON[e.dataset.ico]; });
-      // PvP Arena is available on external hosting too. Keep the full-width CrazyGames layout,
-      // but use a compact fourth tile elsewhere so the menu gets shorter instead of growing.
-      const isCG = App.isCrazyGames();
+      // PvP Arena: first of the four equal feature tiles
       const g = document.createElement('button');
-      g.className = 'feat feat-pvp' + (isCG ? '' : ' feat-pvp-compact'); g.id = 'btnPvp';
-      g.innerHTML = '<span class="feat-ic">' + BB.ICON.swords + '</span><span>' + (isCG ? 'PvP Arena' : 'PvP') + '</span>';
+      g.className = 'feat feat-pvp'; g.id = 'btnPvp';
+      g.innerHTML = '<span class="feat-ic">' + BB.ICON.swords + '</span><span>PvP</span>';
       g.onclick = () => { BB.audio.unlock(); BB.audio.play('click'); BB.meta.openPvp(); };
-      const row = $('btnCup').parentNode;
-      if (!isCG) { row.classList.add('non-cg-pvp'); $('menuPanel').classList.add('non-cg-pvp'); }
-      row.prepend(g);
-      // A friend's challenge link takes priority; otherwise first-time players get the tutorial.
+      $('btnCup').parentNode.prepend(g);
       BB.meta.checkAbandon();
       setInterval(() => App.bgTick(), 250);
       window.addEventListener('beforeunload', (e) => { if (BB.meta.pvpData().live) { e.preventDefault(); e.returnValue = 'Leaving now counts as a loss.'; } });
-      const handled = App.isCrazyGames() && App.openInvite((k) => BB.sdk.getInviteParam(k));
-      // CrazyGames instant multiplayer: the party leader opens a friend room straight away
-      if (!handled && App.isCrazyGames() && BB.sdk.instantMultiplayer()) BB.party.create();
-      else if (!handled && !BB.save.data.tutorialDone && !App.capture) setTimeout(() => App.firstFight(), 500);
-      // joining a friend's room while the game is already running (invite notification / friends drawer)
-      if (App.isCrazyGames()) BB.sdk.onJoinRoom((params) => {
-        const p = params || {};
-        if (BB.party.active() && BB.party.code === String(p.room || '').toUpperCase()) { if (!BB.party.inSeries) BB.party.lobby(); return; }
-        if (App.state === 'battle' && !(App.event && App.event.kind === 'pvp3')) App.toMenu();
-        else if (App.state === 'battle') return; // already in a PvP series: finish it first
-        BB.ui.onClose = null; BB.ui.close();
-        if (!App.openInvite((k) => (p[k] != null ? String(p[k]) : null))) BB.ui.toast('That invite has expired.');
-      });
-    },
-
-    // Opens whatever a friend's invite carries (result, 3-ball challenge, or classic challenge).
-    // get(name) reads one invite param. Returns true if something was opened.
-    openInvite(get) {
-      const room = get('room');
-      if (room && BB.party.validCode(String(room).toUpperCase())) { BB.party.join(room); return true; }
-      const res3 = BB.meta.decodeR(get('pvp3r'));
-      if (res3) { BB.meta.pvpResult(res3); return true; }
-      const ch3 = BB.meta.decode3(get('pvp3'));
-      if (ch3) { BB.meta.pvpReceive(ch3); return true; }
-      const ch = App.decodeChallenge(get('pvp'));
-      if (ch) { BB.ui.pvpReceive(ch); return true; }
-      return false;
+      if (!BB.save.data.tutorialDone && !App.capture) setTimeout(() => App.firstFight(), 500);
     },
 
     // ------------------------------------------------------------- helpers
@@ -151,7 +101,7 @@
     applyAudio() {
       BB.audio.volume = BB.save.data.settings.sound;
       BB.music.volume = BB.save.data.settings.music != null ? BB.save.data.settings.music : 0.5;
-      BB.audio.setBlocked(BB.sdk.muteAudio || BB.sdk.adPlaying || document.hidden);
+      BB.audio.setBlocked(document.hidden);
     },
     refreshCoins() { $('coinCount').textContent = BB.save.data.coins; if (BB.meta) BB.meta.refreshBadges(); },
     // PvP uses fixed settings so both players see the same thing: ability text and finishers on,
@@ -168,11 +118,6 @@
     vibrate(ms) {
       if (!BB.save.data.settings.vibrate || !navigator.vibrate) return;
       try { navigator.vibrate(ms); } catch (e) { /* ignore */ }
-    },
-
-    rewarded() {
-      BB.sdk.gameplayStop();
-      return BB.sdk.rewarded();
     },
 
     // ------------------------------------------------------------- layout
@@ -356,7 +301,6 @@
       if (BB.music) BB.music.endTheme();
       App.sim = null;
       App.paused = false;
-      BB.sdk.gameplayStop();
       $('app').className = 'is-menu';
       document.body.classList.remove('game-battle-active', 'ui-hidden');
       App.refreshMenu();
@@ -376,32 +320,9 @@
     },
 
     // ------------------------------------------------------------- battle
-    // ------------------------------------------------------------- PvP (CrazyGames invite links)
-    // Battles are deterministic from (seed, map, loadouts), so a challenge link carries the
-    // challenger's ball; the friend picks a counter and both see the exact same fight.
+    // ------------------------------------------------------------- PvP
+    // Battles are deterministic from (seed, map, loadouts), so both players see the exact same fight.
     pvpAvailable() { return true; },
-    isCrazyGames() { return BB.sdk.env === 'crazygames'; },
-    adsAvailable() { return App.isCrazyGames(); },
-    encodeChallenge(slot, map, name) {
-      const ov = slot.ov || {};
-      return [slot.id, slot.hp, slot.scale, ov.damage || 0, ov.spin || 0, ov.speed || 0, map, (Math.random() * 2147483647) | 0, (name || 'Friend').replace(/[^\w ]/g, '').slice(0, 14)].join('~');
-    },
-    decodeChallenge(code) {
-      const p = String(code || '').split('~');
-      if (p.length < 9 || !BB.ITEM[p[0]] || BB.ITEM[p[0]].cat === 'hidden' || !BB.MAP[p[6]]) return null;
-      const n = (v, a, b, d) => { v = Number(v); return isFinite(v) ? BB.clamp(v, a, b) : d; };
-      return {
-        slot: { id: p[0], hp: n(p[1], 1, 9999, 100), scale: n(p[2], 0.5, 2.5, 1), ov: { damage: n(p[3], 0, 999, 0), spin: n(p[4], 0, 2000, 0), speed: n(p[5], 0, 9999, 0) } },
-        map: p[6], seed: n(p[7], 0, 2147483647, 1) | 0, name: p[8] || 'Friend',
-      };
-    },
-    startPvp(ch, mySlot) {
-      App.pvp = {
-        seed: ch.seed, map: ch.map, foeName: ch.name,
-        teams: [[Object.assign({}, mySlot, { ov: Object.assign({}, mySlot.ov), slot: 0 })], [Object.assign({}, ch.slot, { slot: 1 })]],
-      };
-      App.startBattle();
-    },
 
     // A new player's very first battle is a showcase: Tenshi (ascended Kami) vs BALL. A prompt points at
     // Start Battle; they press it to play. When it ends, the usual tutorial runs.
@@ -450,7 +371,6 @@
       document.body.classList.remove('ui-hidden');
       $('app').classList.toggle('no-pause', !!(App.event && App.event.kind === 'pvp3'));
       $('btnSpeed').classList.toggle('hidden', App.isPvpBattle()); // PvP is locked at 1x
-      BB.sdk.hideInvite();
       App.layout();
       App.renderMatchup(App.sim);
       App.renderStats(App.sim, true);
@@ -459,7 +379,6 @@
       if (BB.music) { if (App.sim.balls.some((b) => b.def.kami)) BB.music.playTheme(BB.music.KAMI_THEME); else BB.music.endTheme(); }
       BB.audio.play('start');
       if (!(App.event && App.event.kind === 'pvp3' && App.pvpLiveAim)) BB.ui.banner('FIGHT!', 700); // live PvP shows it after the aim phase
-      BB.sdk.gameplayStart();
     },
 
     toggleUI() {
@@ -478,7 +397,6 @@
       if (App.state !== 'battle' || App.paused || App.resultsShown) return;
       if (App.event && App.event.kind === 'pvp3') return; // PvP rounds can't be paused
       App.paused = true;
-      BB.sdk.gameplayStop();
       BB.ui.pause();
     },
 
@@ -488,7 +406,6 @@
       if (App.state !== 'battle') return;
       App.paused = false;
       App.last = performance.now();
-      BB.sdk.gameplayStart();
     },
 
     onSettingsClosed() {
@@ -499,7 +416,6 @@
 
     onOver() {
       App.resultsShown = true;
-      BB.sdk.gameplayStop();
       const sim = App.sim, save = BB.save.data, mode = App.mode();
       const w = sim.over.winner;
       save.stats.battles++;
@@ -533,7 +449,6 @@
       if (App.pvp) {
         pvp = App.pvp;
         sub = w === 0 ? 'You beat ' + pvp.foeName + '\'s challenge!' : w < 0 ? 'A perfect tie!' : pvp.foeName + '\'s ball won this time.';
-        if (w === 0) BB.sdk.happytime();
       }
       const stats = 'Battle time ' + Math.round(sim.t) + 's · Biggest hit ' + BB.fmt(App.maxHit);
       if (BB.save.data.firstFight === 'playing') { App.afterResults(false); return; } // straight from Kami's finisher into the tutorial
@@ -542,7 +457,6 @@
 
     async afterResults(rematch) {
       if (BB.save.data.firstFight === 'playing') { BB.save.data.firstFight = 'done'; BB.save.write(); BB.ui.firstOutro(() => App.toMenu(), () => BB.ui.tutorial()); return; }
-      await BB.sdk.maybeMidgame();
       if (App.pvp && !rematch) App.pvp = null;
       if (rematch) { App.refreshMenu(); App.startBattle(); }
       else App.toMenu();
@@ -675,7 +589,7 @@
       if (App.state === 'battle' && App.sim) {
         if (BB.shoot.active) BB.shoot.tick(dt); // live PvP: frozen while both players aim
         const pvp = App.isPvpBattle(); // PvP can't be paused by anything: no pause, no tab-switch freeze
-        const running = (pvp || (!App.paused && !BB.sdk.adPlaying && !document.hidden)) && !App.cine && !BB.shoot.active;
+        const running = (pvp || (!App.paused && !document.hidden)) && !App.cine && !BB.shoot.active;
         if (App.impactCd > 0) App.impactCd -= dt;
         if (running && App.impact) {
           App.impact.t += dt * (App.impact.slow || 1);
@@ -747,7 +661,7 @@
       const click = (id, fn) => $(id).addEventListener('click', () => { BB.audio.unlock(); BB.audio.play('click'); fn(); });
       click('btnStart', () => App.startBattle());
       click('btnSettings', () => {
-        if (App.state === 'battle' && !App.resultsShown) { if (!App.paused) { App.paused = true; BB.sdk.gameplayStop(); } BB.ui.onClose = null; BB.ui.settings(); }
+        if (App.state === 'battle' && !App.resultsShown) { if (!App.paused) { App.paused = true; } BB.ui.onClose = null; BB.ui.settings(); }
         else BB.ui.settings();
       });
       click('btnPause', () => App.pause());
@@ -757,7 +671,6 @@
       $('btnGauntlet').addEventListener('click', () => { BB.audio.unlock(); BB.audio.play('click'); BB.meta.openGauntlet(); });
       click('btnQuests', () => BB.meta.openQuests());
       click('btnGift', () => BB.meta.claimGift());
-      click('btnProfile', () => BB.meta.openProfile());
       click('btnSpeed', () => {
         const st = BB.save.data.settings;
         st.speed = st.speed === 1 || !st.speed ? 2 : st.speed === 2 ? 3 : 1;

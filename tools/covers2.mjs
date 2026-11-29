@@ -1,4 +1,4 @@
-// Renders the CrazyGames covers (and the trailer title frames) from tools/art3.html.
+// Renders the covers (and the trailer title frames) from tools/art3.html.
 // Usage: npx http-server -p 8080 . &  then  node tools/covers2.mjs
 import { chromium } from 'playwright';
 import fs from 'node:fs';

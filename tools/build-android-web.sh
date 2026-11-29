@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Create a self-contained local web bundle for Capacitor from the web build.
+# Create a self-contained local web bundle for Capacitor.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"

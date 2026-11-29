@@ -303,29 +303,12 @@
               BB.meta.track('unlock', 1);
               BB.save.write();
               BB.audio.play('unlock');
-              BB.sdk.happytime();
               app.refreshCoins();
               UI.toast(it.name + ' unlocked!');
               s.id = sel; BB.save.write();
               UI.pickItem(slotIdx, tab);
             };
-            const trial = el('button', 'btn blue', '<span class="ad-ic">' + BB.ICON.video + '</span> Try once');
-            trial.onclick = async () => {
-              BB.audio.play('click');
-              trial.disabled = true;
-              const r = await app.rewarded();
-              if (r === 'finished') {
-                app.trials[sel] = true;
-                s.id = sel; BB.save.write();
-                UI.toast(it.name + ' unlocked for your next battle!');
-                UI.editSlot(slotIdx);
-              } else {
-                UI.toast('No ad available right now. Try again later!');
-                trial.disabled = false;
-              }
-            };
             foot.append(buy);
-            if (app.adsAvailable()) foot.append(trial);
           }
           grid.querySelectorAll('.tile').forEach((t) => t.classList.toggle('sel', t.dataset.id === sel));
         };
@@ -485,59 +468,6 @@
       }, { onClose: () => app.resume(), width: '440px' });
     },
 
-    // ------------------------------------------------------------- PvP
-    pvpCreate() {
-      const app = BB.app, setup = BB.save.data.setup, slot = setup.slots[0], it = BB.ITEM[slot.id];
-      UI.open((sheet) => {
-        const body = UI.head(sheet, 'PvP Challenge');
-        body.appendChild(el('div', 'f-s', 'Send your ball to a friend. They pick a fighter to counter it, and the battle plays out exactly the same on both screens.'));
-        const card = el('div', 'detail');
-        card.innerHTML = `<img src="${BB.icon(slot.id)}" alt=""><div style="flex:1"><div class="d-n" style="color:${BB.itemColor(slot.id)}">${esc(it.name)}</div><div class="d-d">HP ${slot.hp} · Size x${slot.scale} · Map: ${esc(BB.MAP[setup.map].name)}</div></div>`;
-        const ch = el('button', 'btn primary', 'Change');
-        ch.onclick = () => { BB.audio.play('click'); UI.editSlot(0); };
-        card.appendChild(ch);
-        body.appendChild(card);
-        const out = el('input', 'pvp-link'); out.readOnly = true; out.placeholder = 'Your challenge link appears here';
-        const make = el('button', 'btn green', 'Create Challenge Link');
-        make.onclick = async () => {
-          BB.audio.play('click');
-          const code = app.encodeChallenge(slot, setup.map, 'Friend');
-          const link = BB.sdk.inviteLink({ pvp: code });
-          BB.sdk.showInvite({ pvp: code });
-          if (!link) { UI.toast('Invite links aren\'t available in this version'); return; }
-          out.value = link;
-          try { await navigator.clipboard.writeText(link); UI.toast('Link copied! Send it to a friend'); } catch (e) { out.select(); UI.toast('Copy the link and send it to a friend'); }
-        };
-        body.append(make, out);
-      }, { width: '460px', onClose: () => BB.sdk.hideInvite() });
-    },
-
-    pvpReceive(ch) {
-      const app = BB.app;
-      const foe = BB.ITEM[ch.slot.id];
-      let sel = BB.save.data.setup.slots[0].id;
-      UI.open((sheet) => {
-        const body = UI.head(sheet, "You've Been Challenged!");
-        const card = el('div', 'detail');
-        card.innerHTML = `<img src="${BB.icon(ch.slot.id)}" alt=""><div style="flex:1"><div class="d-r">${esc(ch.name)} sends</div><div class="d-n" style="color:${BB.itemColor(ch.slot.id)}">${esc(foe.name)}</div><div class="d-d">HP ${ch.slot.hp} · Map: ${esc(BB.MAP[ch.map].name)}</div></div>`;
-        body.appendChild(card);
-        body.appendChild(el('div', 'section-t', 'Pick your counter'));
-        const grid = el('div', 'grid');
-        for (const it of BB.ITEMS.filter((i) => i.cat !== 'hidden' && app.isOwned(i.id))) {
-          const t = el('button', 'tile' + (it.id === sel ? ' sel' : ''));
-          t.innerHTML = `<img src="${BB.icon(it.id)}" alt=""><span class="t-n">${esc(it.name)}</span><span class="rar" style="background:${BB.RARITY[it.rarity].color}"></span>`;
-          t.onclick = () => { BB.audio.play('click'); sel = it.id; grid.querySelectorAll('.tile').forEach((x) => x.classList.toggle('sel', x === t)); };
-          grid.appendChild(t);
-        }
-        body.appendChild(grid);
-        const foot = el('div', 'sh-foot');
-        const go = el('button', 'btn green', 'Fight!');
-        go.onclick = () => { BB.audio.play('click'); UI.onClose = null; UI.close(); app.startPvp(ch, { id: sel, hp: ch.slot.hp, scale: 1, ov: { damage: 0, spin: 0, speed: 0 } }); };
-        foot.appendChild(go);
-        sheet.appendChild(foot);
-      }, { width: '560px' });
-    },
-
     // ------------------------------------------------------------- tutorial
     // First-launch prompt: spotlight on Start Battle, the real button stays clickable
     pressStart(onSkip) {
@@ -654,36 +584,6 @@
         body.appendChild(wrap);
         const foot = el('div', 'sh-foot');
         foot.style.flexDirection = 'column';
-        const dbl = el('button', 'btn blue', '<span class="ad-ic">' + BB.ICON.video + '</span> Triple coins');
-        dbl.onclick = async () => {
-          BB.audio.play('click');
-          dbl.disabled = true;
-          const r = await app.rewarded();
-          if (r === 'finished') {
-            BB.save.data.coins += res.coins * 2;
-            BB.save.write();
-            app.refreshCoins();
-            BB.audio.play('coin');
-            $('rCoins').innerHTML = '+' + coinHtml(res.coins * 3);
-            dbl.textContent = 'Coins tripled!';
-          } else {
-            UI.toast('No ad available right now. Try again later!');
-            dbl.disabled = false;
-          }
-        };
-        if (res.coins > 0 && app.adsAvailable()) foot.appendChild(dbl);
-        if (res.pvp) {
-          const back = el('button', 'btn primary', 'Send a challenge back');
-          back.onclick = () => {
-            BB.audio.play('click');
-            const me = res.pvp.teams[0][0];
-            const link = BB.sdk.inviteLink({ pvp: app.encodeChallenge(me, res.pvp.map, 'Friend') });
-            if (!link) { UI.toast('Invite links aren\'t available in this version'); return; }
-            try { navigator.clipboard.writeText(link); } catch (e) { /* clipboard blocked */ }
-            UI.toast('Challenge link copied!');
-          };
-          foot.appendChild(back);
-        }
         const row = el('div', '');
         row.style.cssText = 'display:flex;gap:8px';
         const again = el('button', 'btn primary r-again', BB.ICON.play + ' Play again');

@@ -2,7 +2,7 @@
 
 A weapon-ball battle simulator for the web. Pick a weapon or special ball for each side, drop them into the arena and watch them bounce, parry and scale up until one is left standing.
 
-This is plain HTML5 canvas and JavaScript with no build step and no runtime dependencies. Play it at **https://ballvsball.vercel.app**.
+This is plain HTML5 canvas and JavaScript with no build step and no runtime dependencies.
 
 ## Run locally
 
@@ -10,6 +10,7 @@ This is plain HTML5 canvas and JavaScript with no build step and no runtime depe
 npx http-server -p 8080 -c-1 .     # then open http://localhost:8080
 ```
 
+Progress is saved to the browser with localStorage.
 
 ## Content
 
@@ -20,7 +21,6 @@ npx http-server -p 8080 -c-1 .     # then open http://localhost:8080
 | Iridescent (1) | **Kami (神)**: 25,000 coins. Locked at 1 HP; Divine Grace dodges every attack while charged (4 charges, refills over time). Three divine arts on cooldowns with anime cut-ins (Seraph Beam, Golden Gates, Heaven's Arsenal) and its own finisher cutscene. Logic and art live in `js/kami.js`. | Kami has 20 mastery levels (11-20 are a long grind); Lv20 unlocks the **Tenshi** skin: Kami refuses its first death (full-screen 「私が？ 死んだ？」 → 「否」 awakening), revives ascended with crimson-enhanced arts, Angelic Touch (spear hits restore Grace) and Heavenly Servants, and an enhanced finisher. Off in PvP (determinism). Japanese text uses tiny bundled subsets of Yuji Syuku and Noto Serif JP (OFL, `fonts/`).
 | Modes | 1v1, 2v2, 3v3, Free For All |
 | PvP matchmaking | Live, one tap (your last squad is reused). Before every round both players aim their ball (6s slingshot drag or WASD/arrows, random if idle, `js/shoot.js`); aims are swapped over the link so both screens run the same fight. Pairing: the public PeerJS server pairs two online players through 10 shared quick-match slots (same approach as Nexo TD), then they swap squads/ratings and the host picks maps + seed; both screens play the identical seeded 3-round series. `js/match.js`, `lib/peerjs.min.js` (MIT). |
-| Friend PvP (invite links; turned off in the standalone web build) | Async 3-ball series via invite links. Each side picks 3 different balls in order; the receiver picks blind, then lineups are revealed; all 3 rounds play (1v1, 2v2, 3v3 by slot) and most wins takes it. Seeded fights replay identically on both screens; a result link sends the outcome (and a replay) back to the challenger. Elo rating with ranks. |
 | Maps | Classic, Large, Bouncy (gravity), Pillars, Saws, Shrinking, Hot Potato, Meteors |
 | Per ball | Health, size, and overrides for damage, spin and speed |
 | Settings | Sound, dark mode, hit freeze, parry freeze, damage numbers, impact frames, finisher (incl. Kami's), ability text, overtime bonus, reverse Team Two spin, vibration |
@@ -33,11 +33,11 @@ Every weapon scales on hit (for example, Sword gains +1 damage, Dagger spins fas
 bash tools/build.sh      # -> dist/ball-battles.zip (~56 KB, 13 files, index.html at root)
 ```
 
-Upload `dist/ball-battles.zip` as an HTML5 game. It meets the ≤ 20 MB initial download needed for the mobile homepage, and the file count is far under 1500.
+Upload `dist/ball-battles.zip` to any static HTML5 host.
 
 ## Store assets (`marketing/`, not committed)
 
-The covers and preview videos are generated locally into `marketing/` and are git-ignored.
+The covers and preview videos are generated locally into `marketing/` and are git-ignored; upload them to your store page directly.
 
 | File | Spec |
 |---|---|

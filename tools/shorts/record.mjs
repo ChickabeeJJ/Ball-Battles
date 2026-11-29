@@ -36,7 +36,6 @@ fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive:
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage({ viewport: { width: 1200, height: 1200 }, deviceScaleFactor: 1 });
 page.on('pageerror', (e) => console.error('pageerror', e.message));
-await page.route(/crazygames/, (r) => r.abort()); // the store SDK is optional and not wanted here
 
 // Offline audio: every AudioContext the game makes is an OfflineAudioContext on our virtual clock.
 await page.addInitScript(({ SR, secs }) => {
