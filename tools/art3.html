@@ -169,6 +169,18 @@
     }
     ctx.restore();
   }
+  if (q.get('banner')) {
+    // YouTube channel art (2560x1440): logo inside the 1235x338 area every device shows, tagline just below
+    const sh = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W * 0.32);
+    sh.addColorStop(0, 'rgba(0,0,0,0.55)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = sh; ctx.fillRect(0, 0, W, H);
+    const bs = Math.min(232, W * 0.19); title(W / 2, H / 2 - (W < 1000 ? 0 : 22), Math.round(bs));
+    if (W < 1000) { window.ARTDONE = true; return; }
+    ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '62px Anton'; ctx.lineJoin = 'round';
+    ctx.lineWidth = 12; ctx.strokeStyle = '#000'; ctx.strokeText(q.get('banner'), W / 2, H / 2 + 150);
+    ctx.fillStyle = '#fff'; ctx.fillText(q.get('banner'), W / 2, H / 2 + 150); ctx.restore();
+    window.ARTDONE = true; return;
+  }
   const ts = port ? W * 0.2 : wide ? H * 0.17 : W * 0.17;
   title(W / 2, port ? H * 0.14 : H * 0.15, Math.round(ts));
   window.ARTDONE = true;
