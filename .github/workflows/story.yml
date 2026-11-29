@@ -77,7 +77,11 @@ jobs:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           STORY_ELEVEN_VOICE: ${{ vars.STORY_ELEVEN_VOICE }}
           TIKTOK_PRIVACY: ${{ vars.TIKTOK_PRIVACY }}
-        run: node tools/story/run.mjs
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          # test pushes can pick a story with [story:<id>] in the commit message
+          if [ -z "$STORY" ]; then STORY=$(printf '%s' "$HEAD_MSG" | grep -o '\[story:[^]]*\]' | head -1 | sed 's/\[story:\(.*\)\]/\1/'); export STORY; fi
+          node tools/story/run.mjs
       - name: Record as posted
         if: success() && hashFiles('story-out/posted.json') != ''
         run: |

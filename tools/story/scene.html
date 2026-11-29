@@ -222,7 +222,8 @@ const SKINS = ['#f2c79b', '#e0ac7e', '#c68a5e', '#8d5a3b', '#f6d5b5', '#ffd9a8']
 const SHIRTS = ['#e84a5f', '#3fb6ff', '#ffb400', '#8e5cf7', '#4caf50', '#ff7aa8', '#ff8a2b', '#ffffff', '#2b2b33', '#00bfa5'];
 const PANTS = ['#2b3a67', '#3a3a42', '#5a4632', '#1f6f8b', '#6b6b78', '#22252b'];
 const HAIRS = ['#2a1a10', '#5a3a1a', '#d9a441', '#1b1b22', '#a0522d', '#e8e8e8'];
-const OUTFITS = { kfc: { skin: '#f2c79b', shirt: '#d0102e', stripes: '#ffffff', pants: '#f4f4f4', hair: '#2a1a10', hat: 'cap', hatCol: '#d0102e', shoes: '#1b1b22' } };
+// outfits only change clothes; the person's face, skin and hair stay their own
+const OUTFITS = { kfc: { shirt: '#d0102e', stripes: '#ffffff' } };
 const ME = { skin: '#f2c79b', shirt: '#22b8a6', pants: '#26314f', hair: null, hat: 'beanie', hatCol: '#ff7a2b', shoes: '#1b1b22' };
 function npcLook(r) {
   const p = (a) => a[Math.floor(r() * a.length)];
@@ -464,7 +465,7 @@ function shot(b, t, dur) {
   const others = b.others !== undefined ? b.others : (b.shot === 'crowd' || b.shot === 'town');
   const act = b.action, prop = b.prop, mood = b.mood;
   const mine = (o) => Object.assign({ look: ME, x: 0, z: 0, yaw: 0, action: act || (prop ? 'hold' : 'idle'), mood: mood || 'neutral', prop: PROPS[prop] || (!HATS[prop] && !PETS[prop] && prop) ? prop : null, hat: HATS[prop] ? prop : null, pet: PETS[prop] ? prop : null, ph: 0 }, o);
-  const npc = (i, o) => Object.assign({ x: 0, z: 0, yaw: 0, look: (b.outfit && OUTFITS[b.outfit]) || n[i % n.length], ph: cast.ph[i % 12], action: act || 'cheer', mood: mood || 'happy', prop: PROPS[prop] ? prop : null, hat: HATS[prop] ? prop : null, pet: PETS[prop] ? prop : null }, o);
+  const npc = (i, o) => Object.assign({ x: 0, z: 0, yaw: 0, look: b.outfit && OUTFITS[b.outfit] ? Object.assign({}, n[i % n.length], OUTFITS[b.outfit]) : n[i % n.length], ph: cast.ph[i % 12], action: act || 'cheer', mood: mood || 'happy', prop: PROPS[prop] ? prop : null, hat: HATS[prop] ? prop : null, pet: PETS[prop] ? prop : null }, o);
   const push = Math.sin(k * Math.PI / 2);
   switch (b.shot) {
     case 'town': {
