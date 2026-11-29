@@ -327,7 +327,7 @@ function npcLook(r) {
 // pose for an action at time t (seconds into the beat): limb angles + body offsets
 function pose(action, t, ph) {
   const s = (f, a = 1) => Math.sin((t + ph) * f) * a;
-  const o = { lArm: [0, 0], rArm: [0, 0], lLeg: 0, rLeg: 0, head: 0, headYaw: 0, bob: 0, yaw: 0, fwd: 0, lean: 0 };
+  const o = { lArm: [0, 0], rArm: [0, 0], lLeg: 0, rLeg: 0, head: 0, headYaw: 0, bob: 0, yaw: 0, fwd: 0, lean: 0, lift: 0 };
   switch (action) {
     case 'walk': o.lLeg = s(8, .6); o.rLeg = -o.lLeg; o.lArm = [-o.lLeg * .9, 0]; o.rArm = [o.lLeg * .9, 0]; o.bob = Math.abs(s(8, .06)); o.fwd = 1.5; break;
     case 'run': o.lLeg = s(13, .95); o.rLeg = -o.lLeg; o.lArm = [-o.lLeg, 0]; o.rArm = [o.lLeg, 0]; o.bob = Math.abs(s(13, .14)); o.fwd = 4.2; o.lean = .18; break;
@@ -344,6 +344,7 @@ function pose(action, t, ph) {
     case 'eat': o.rArm = [-1.9 - s(8, .25), .45]; o.bob = s(8, .02); break;
     case 'hold': o.rArm = [-1.15, .55]; o.bob = s(2, .02); break;
     case 'think': o.rArm = [-2.2, -.6]; o.head = -.1; o.headYaw = .2; break;
+    case 'pushup': { const up = (Math.sin((t + ph) * 5) + 1) / 2; o.yaw = Math.PI / 2; o.lean = 1.42; o.lift = .28 + up * .22; o.lArm = [-1.42, -.15]; o.rArm = [-1.42, .15]; o.head = -.5; break; }
     case 'clap': o.lArm = [-1.3, -.35 + s(14, .25)]; o.rArm = [-1.3, .35 - s(14, .25)]; o.bob = s(2, .02); break;
     default: o.lArm = [s(2, .05), 0]; o.rArm = [-s(2, .05), 0]; o.bob = s(2, .015);
   }
@@ -354,7 +355,7 @@ function pushChar(ch, t) {
   const L = ch.look, o = pose(ch.action, t, ch.ph || 0);
   const yaw = ch.yaw + o.yaw;
   const B = mm(Ry(yaw), Rx(o.lean));
-  let base = V(ch.x, o.bob * 0.6, ch.z);
+  let base = V(ch.x, o.bob * 0.6 + o.lift, ch.z);
   if (o.fwd && ch.move !== false) base = add(base, mul(mv(Ry(ch.yaw), V(0, 0, 1)), o.fwd * t));
   const sc = ch.scale || 1;
   const put = (pivot, Rp, off, h, col, extra = {}) => { // part rotating about pivot (local), offset from pivot
@@ -612,7 +613,7 @@ window.setup = (story, timeline) => {
   cast.ph = []; for (let i = 0; i < 12; i++) cast.ph.push(r() * 6);
   // time of day carries over from beat to beat
   let time = story.time || 'day', weather = story.weather || null, place = story.place || 'street';
-  story.beats.forEach((b, i) => { b._i = i; }); for (const b of story.beats) { if (b.place) place = b.place; b._place = place; if (place === 'snow' && b.weather === undefined) b._snowDefault = true; if (b.time) time = b.time; if (b.weather !== undefined) weather = b.weather; b._time = time; b._weather = weather; }
+  story.beats.forEach((b, i) => { b._i = i; }); let sign = null; for (const b of story.beats) { if (b.place && b.place !== place) sign = null; if (b.place) place = b.place; b._place = place; if (b.sign) sign = b.sign; b.sign = sign || undefined; if (place === 'snow' && b.weather === undefined) b._snowDefault = true; if (b.time) time = b.time; if (b.weather !== undefined) weather = b.weather; b._time = time; b._weather = weather; }
   return true;
 };
 

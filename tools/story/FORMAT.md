@@ -23,7 +23,7 @@ Per beat (all optional except `say`):
 - `shot`: `town` (wide street, people walking) · `crowd` (everyone else, facing camera) · `me` · `closeup` (my face) ·
   `alone` (me small on an empty street) · `them` (one other person; `who`: 0-11 picks who) · `both` (me + `who`) · `street` (me walking away)
 - `mood` (faces): `neutral` `blank` `happy` `sad` `cry` `shocked` `smug` `angry`
-- `action`: `idle` `walk` `run` `cheer` `dance` `jump` `wave` `sad` `shocked` `point` `spin` `shrug` `sleep` `eat` `hold` `think` `clap`
+- `action`: `idle` `walk` `run` `cheer` `dance` `jump` `wave` `sad` `shocked` `point` `spin` `shrug` `sleep` `eat` `hold` `think` `clap` `pushup`
 - `prop` — held: sandwich sock pizza phone trophy balloon cake icecream book money burger cookie gift box basketball umbrella rock
   coffee carrot fish banana flower key ticket hotdog guitar laptop donut apple medal shovel bread egg pencil potato leaf spoon ·
   dumbbell gamepad microphone skateboard drumstick energydrink popcorn sword ·
