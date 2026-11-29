@@ -222,7 +222,7 @@ const SKINS = ['#f2c79b', '#e0ac7e', '#c68a5e', '#8d5a3b', '#f6d5b5', '#ffd9a8']
 const SHIRTS = ['#e84a5f', '#3fb6ff', '#ffb400', '#8e5cf7', '#4caf50', '#ff7aa8', '#ff8a2b', '#ffffff', '#2b2b33', '#00bfa5'];
 const PANTS = ['#2b3a67', '#3a3a42', '#5a4632', '#1f6f8b', '#6b6b78', '#22252b'];
 const HAIRS = ['#2a1a10', '#5a3a1a', '#d9a441', '#1b1b22', '#a0522d', '#e8e8e8'];
-const OUTFITS = { kfc: { skin: '#f2c79b', shirt: '#d0102e', pants: '#f4f4f4', hair: '#2a1a10', hat: 'cap', hatCol: '#ffffff', apron: '#ffffff', shoes: '#1b1b22' } };
+const OUTFITS = { kfc: { skin: '#f2c79b', shirt: '#d0102e', stripes: '#ffffff', pants: '#f4f4f4', hair: '#2a1a10', hat: 'cap', hatCol: '#d0102e', shoes: '#1b1b22' } };
 const ME = { skin: '#f2c79b', shirt: '#22b8a6', pants: '#26314f', hair: null, hat: 'beanie', hatCol: '#ff7a2b', shoes: '#1b1b22' };
 function npcLook(r) {
   const p = (a) => a[Math.floor(r() * a.length)];
@@ -271,11 +271,14 @@ function pushChar(ch, t) {
   put(V(.24, hip, 0), Rx(-o.lLeg), V(0, -.86, .04), V(.235, .05, .26), L.shoes);
   put(V(-.24, hip, 0), Rx(-o.rLeg), V(0, -.86, .04), V(.235, .05, .26), L.shoes);
   put(V(0, hip, 0), I3, V(0, .48, 0), PART.torso, L.shirt);
-  if (L.apron) { put(V(0, hip, 0), I3, V(0, .36, .26), V(.36, .4, .02), L.apron); put(V(0, hip, 0), I3, V(0, .86, .26), V(.5, .04, .02), '#d0102e'); }
+  if (L.stripes) { // vertical red-and-white stripes, front and back, and on the sleeves
+    for (const sx of [-.375, -.125, .125, .375]) for (const sz of [.255, -.255]) put(V(0, hip, 0), I3, V(sx, .48, sz), V(.0625, .48, .006), L.stripes);
+  }
   const sh = hip + .9;
   const RL = mm(Rz(o.lArm[1]), Rx(o.lArm[0])), RR = mm(Rz(o.rArm[1]), Rx(o.rArm[0]));
   put(V(.71, sh, 0), RL, V(0, -.42, 0), PART.arm, L.shirt);
   put(V(-.71, sh, 0), RR, V(0, -.42, 0), PART.arm, L.shirt);
+  if (L.stripes) for (const [P0, R0] of [[V(.71, sh, 0), RL], [V(-.71, sh, 0), RR]]) for (const sz of [.225, -.225]) put(P0, R0, V(0, -.42, sz), V(.07, .47, .006), L.stripes);
   put(V(.71, sh, 0), RL, V(0, -.86, 0), V(.19, .06, .21), L.skin);
   put(V(-.71, sh, 0), RR, V(0, -.86, 0), V(.19, .06, .21), L.skin);
   const RH = mm(Ry(o.headYaw), Rx(o.head)), neck = V(0, hip + .97, 0);
