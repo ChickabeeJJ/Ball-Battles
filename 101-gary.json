@@ -90,7 +90,9 @@
    "say": "Tuesday, we stared at a fountain for three hours.",
    "shot": "alone",
    "mood": "blank",
-   "action": "idle"
+   "action": "idle",
+   "set": "fountain",
+   "prop": "pigeon"
   },
   {
    "say": "Wednesday, Gary walked into the bank.",
