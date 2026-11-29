@@ -122,7 +122,12 @@ function faceTex(skin, mood) {
   x.fillStyle = skin; x.fillRect(0, 0, 128, 128);
   const ink = '#1b1b22';
   x.fillStyle = ink; x.strokeStyle = ink; x.lineCap = 'round'; x.lineWidth = 7;
-  const eye = (cx, cy, w = 11, h = 19) => { x.beginPath(); x.ellipse(cx, cy, w / 2, h / 2, 0, 0, 7); x.fill(); };
+  const eye = (cx, cy, w = 13, h = 21) => { // glossy oval eye with a highlight
+    x.fillStyle = ink; x.beginPath(); x.ellipse(cx, cy, w / 2, h / 2, 0, 0, 7); x.fill();
+    if (w > 8) { x.fillStyle = '#ffffff'; x.beginPath(); x.ellipse(cx + w * 0.16, cy - h * 0.2, w * 0.17, h * 0.13, 0, 0, 7); x.fill(); }
+    x.fillStyle = ink;
+  };
+  const brows = (y = 38, tilt = 0) => { x.lineWidth = 5; line(33, y + tilt, 51, y - tilt); line(77, y - tilt, 95, y + tilt); x.lineWidth = 7; };
   const arc = (cx, cy, r, a0, a1) => { x.beginPath(); x.arc(cx, cy, r, a0, a1); x.stroke(); };
   const line = (a, b, c2, d) => { x.beginPath(); x.moveTo(a, b); x.lineTo(c2, d); x.stroke(); };
   switch (mood) {
@@ -131,7 +136,7 @@ function faceTex(skin, mood) {
       x.beginPath(); x.moveTo(40, 76); x.quadraticCurveTo(64, 112, 88, 76); x.closePath(); x.fillStyle = '#7a1f2b'; x.fill(); x.stroke();
       x.fillStyle = '#ff7f9a'; x.beginPath(); x.ellipse(64, 92, 10, 6, 0, 0, 7); x.fill(); break;
     case 'sad':
-      eye(42, 58); eye(86, 58); line(30, 46, 50, 38); line(98, 46, 78, 38); arc(64, 104, 18, Math.PI * 1.15, Math.PI * 1.85); break;
+      eye(42, 60); eye(86, 60); line(30, 46, 50, 38); line(98, 46, 78, 38); arc(64, 104, 18, Math.PI * 1.15, Math.PI * 1.85); break;
     case 'cry':
       eye(42, 58); eye(86, 58); line(30, 46, 50, 38); line(98, 46, 78, 38); arc(64, 106, 16, Math.PI * 1.15, Math.PI * 1.85);
       x.fillStyle = '#5ec8ff'; x.fillRect(36, 66, 10, 40); x.fillRect(82, 66, 10, 40); break;
@@ -146,9 +151,9 @@ function faceTex(skin, mood) {
     case 'angry':
       eye(42, 60); eye(86, 60); x.lineWidth = 8; line(28, 38, 54, 50); line(100, 38, 74, 50); x.lineWidth = 7; arc(64, 108, 16, Math.PI * 1.2, Math.PI * 1.8); break;
     case 'blank':
-      eye(42, 58, 9, 9); eye(86, 58, 9, 9); line(54, 92, 74, 92); break;
+      eye(42, 60, 10, 10); eye(86, 60, 10, 10); x.lineWidth = 5; line(55, 92, 73, 92); break;
     default: // neutral
-      eye(42, 56); eye(86, 56); line(50, 90, 78, 90);
+      eye(42, 58); eye(86, 58); brows(40); x.lineWidth = 5; line(52, 92, 76, 92);
   }
   return (faceCache[key] = c);
 }
@@ -220,7 +225,7 @@ const HAIRS = ['#2a1a10', '#5a3a1a', '#d9a441', '#1b1b22', '#a0522d', '#e8e8e8']
 const ME = { skin: '#f2c79b', shirt: '#22b8a6', pants: '#26314f', hair: null, hat: 'beanie', hatCol: '#ff7a2b', shoes: '#1b1b22' };
 function npcLook(r) {
   const p = (a) => a[Math.floor(r() * a.length)];
-  return { skin: p(SKINS), shirt: p(SHIRTS), pants: p(PANTS), hair: p(HAIRS), hat: r() < 0.3 ? 'cap' : null, hatCol: p(SHIRTS), shoes: '#1b1b22' };
+  return { skin: p(SKINS), shirt: p(SHIRTS), pants: p(PANTS), hair: p(HAIRS), style: p(['short', 'short', 'part', 'long', 'curly']), hat: r() < 0.25 ? 'cap' : null, hatCol: p(SHIRTS), shoes: '#1b1b22' };
 }
 // pose for an action at time t (seconds into the beat): limb angles + body offsets
 function pose(action, t, ph) {
@@ -273,7 +278,15 @@ function pushChar(ch, t) {
   put(V(-.71, sh, 0), RR, V(0, -.86, 0), V(.19, .06, .21), L.skin);
   const RH = mm(Ry(o.headYaw), Rx(o.head)), neck = V(0, hip + .97, 0);
   put(neck, RH, V(0, .38, 0), PART.head, L.skin, { tex: faceTex(L.skin, ch.mood || 'neutral') });
-  if (L.hair && !L.hat) { put(neck, RH, V(0, .76, -.02), V(.38, .07, .38), L.hair); put(neck, RH, V(0, .5, -.34), V(.38, .3, .05), L.hair); }
+  if (L.hair && !L.hat) { // head spans y .02-.74, face on +z at .36
+    const hc = L.hair, st = L.style || 'short';
+    put(neck, RH, V(0, .78, 0), V(.39, st === 'curly' ? .11 : .07, .39), hc);           // top
+    put(neck, RH, V(0, .5, -.37), V(.39, st === 'long' ? .42 : .28, .03), hc);          // back
+    for (const sx of [-1, 1]) put(neck, RH, V(sx * .375, st === 'long' ? .4 : .58, -.06), V(.025, st === 'long' ? .34 : .17, .31), hc); // sides
+    if (st === 'part') { put(neck, RH, V(.08, .665, .375), V(.3, .085, .02), hc); put(neck, RH, V(-.3, .69, .375), V(.08, .06, .02), hc); }
+    else put(neck, RH, V(0, .67, .375), V(.39, .075, .02), hc);                       // fringe: hairline low on the forehead
+    if (st === 'curly') for (const [cx, cz] of [[-.25, .25], [.25, .25], [0, .3], [-.25, -.2], [.25, -.2]]) put(neck, RH, V(cx, .86, cz), V(.11, .07, .11), hc);
+  }
   if (L.hat === 'beanie') { put(neck, RH, V(0, .78, 0), V(.39, .12, .39), L.hatCol); put(neck, RH, V(0, .64, 0), V(.4, .06, .4), '#ffffff'); }
   if (L.hat === 'cap') { put(neck, RH, V(0, .78, 0), V(.38, .08, .38), L.hatCol); put(neck, RH, V(0, .72, .46), V(.3, .025, .16), L.hatCol); }
   if (ch.hat && HATS[ch.hat]) for (const p of HATS[ch.hat]) put(neck, RH, add(V(0, .86, 0), p.o), p.h, '#000', { col: p.col, e: p.e });
@@ -285,7 +298,7 @@ function pushChar(ch, t) {
   }
   if (ch.pet && PETS[ch.pet]) {
     const hop = ch.action === 'walk' || ch.action === 'run' ? 0 : Math.abs(Math.sin((t + (ch.ph || 0)) * 5)) * .06;
-    const pb = add(base, mv(Ry(ch.yaw), V(-1.05 * sc, hop, .35 * sc)));
+    const pb = add(base, mv(Ry(ch.yaw), V(-.95 * sc, hop, .6 * sc)));
     for (const p of PETS[ch.pet]) pushBox({ c: add(pb, mv(Ry(ch.yaw), p.o)), h: p.h, R: Ry(ch.yaw), col: p.col, e: p.e });
   }
   return base;
@@ -348,7 +361,7 @@ window.setup = (story, timeline) => {
   cast.ph = []; for (let i = 0; i < 12; i++) cast.ph.push(r() * 6);
   // time of day carries over from beat to beat
   let time = story.time || 'day', weather = story.weather || null;
-  for (const b of story.beats) { if (b.time) time = b.time; if (b.weather !== undefined) weather = b.weather; b._time = time; b._weather = weather; }
+  story.beats.forEach((b, i) => { b._i = i; }); for (const b of story.beats) { if (b.time) time = b.time; if (b.weather !== undefined) weather = b.weather; b._time = time; b._weather = weather; }
   return true;
 };
 

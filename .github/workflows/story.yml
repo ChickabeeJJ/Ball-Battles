@@ -1,6 +1,6 @@
 name: TikTok story (daily)
 
-# Posts one "In this town..." story video to TikTok every day at 23:07 UTC (7:07am Singapore,
+# Posts one ~1 minute "In this town..." story video (narrator only) to TikTok every day at 23:07 UTC (7:07am Singapore,
 # 6:07pm US East). Stories queue on the 'stories' branch (format: tools/story/FORMAT.md).
 on:
   push:
@@ -48,6 +48,10 @@ jobs:
           V=https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US/ryan/high
           curl -sSfL -o voices/voice.onnx "$V/en_US-ryan-high.onnx"
           curl -sSfL -o voices/voice.onnx.json "$V/en_US-ryan-high.onnx.json"
+          # TikTok story voice: john (medium), measured median F0 ~113 Hz
+          J=https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/john/medium
+          curl -sSfL -o voices/story.onnx "$J/en_US-john-medium.onnx"
+          curl -sSfL -o voices/story.onnx.json "$J/en_US-john-medium.onnx.json"
       - name: Get the story queue
         run: |
           git fetch --depth 1 origin stories
@@ -59,6 +63,7 @@ jobs:
           STORY: ${{ inputs.story }}
           DRY_RUN: ${{ ((github.event_name == 'workflow_dispatch' && inputs.dry_run) || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[post]'))) && '1' || '' }}
           PIPER_MODEL: voices/voice.onnx
+          STORY_VOICE: voices/story.onnx
           ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
           TIKTOK_PRIVACY: ${{ vars.TIKTOK_PRIVACY }}
         run: node tools/story/run.mjs

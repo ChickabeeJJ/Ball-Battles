@@ -1,7 +1,7 @@
 // Ball video narrator, spoken by Piper (open-source offline TTS, voice en_US-ryan-high).
 //   intro:  "<A> versus <B>. Who wins?"  natural pitch (clear), warmed with a low shelf so it sounds
 //           deeper without the rasp a pitch-shift adds
-//   winner: "<W>! ... Wins!"             MLBB-announcer style: slow, heavy, hall reverb, deep boom
+//   winner: "<W>... wins!"               announcer style: slower, weighty, clear (no echo), soft low hit
 // Both take an output path without extension and return { file, dur }.
 //   node tools/shorts/narrator.mjs "Fibonacci" "Axe" outdir   (renders a sample of both lines)
 import { execFileSync } from 'node:child_process';
@@ -23,10 +23,10 @@ export function speak(line, base) {
   return { file: out, dur };
 }
 export function announce(winner, base) {
-  const raw = base + '_raw.wav', out = base + '.wav', line = `${winner}! ... Wins!`;
-  piper(line, raw, 1.22, 0.45);
-  const fx = `aresample=48000,bass=g=6:f=100:w=0.7,${CLEAN},volume=1.4,aecho=0.85:0.7:70|140|260:0.32|0.22|0.12,apad=pad_dur=1.2`;
-  const boom = 'sine=f=48:d=1.6,volume=1.2,afade=t=out:st=0:d=1.6,aresample=48000';
+  const raw = base + '_raw.wav', out = base + '.wav', line = `${winner}. Wins!`;
+  piper(line, raw, 1.15, 0.3);
+  const fx = `aresample=48000,bass=g=4:f=110:w=0.7,${CLEAN},acompressor=threshold=0.2:ratio=3:attack=5:release=100,volume=1.5,apad=pad_dur=0.6`;
+  const boom = 'sine=f=50:d=1.0,volume=0.5,afade=t=out:st=0:d=1.0,aresample=48000';
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-f', 'lavfi', '-i', boom, '-filter_complex',
     `[0:a]${fx}[v];[1:a]lowpass=f=120[b];[v][b]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95`, out]);
   const dur = durOf(out);

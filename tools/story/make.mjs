@@ -19,22 +19,23 @@ fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive:
 const durOf = (f) => parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).toString());
 
 // ---------------------------------------------------------------- narration, one clip per beat
-// TikTok-style read: quick (length_scale 0.84), pitched up ~2 semitones, clear.
-const SPEED = process.env.STORY_SPEED || '0.84', PITCH = process.env.STORY_PITCH || '1.13';
-const GAP = 0.14, LEAD = 0.2;
+// Voice (see the voice spec in FORMAT.md): Piper en_US-john-medium, measured median F0 ~113 Hz, lifted
+// 5% to ~119 Hz (spec: 115-125 Hz), casual ~150 wpm, dry, gentle compression, no reverb, no music.
+const SPEED = process.env.STORY_SPEED || '0.8', PITCH = process.env.STORY_PITCH || '1.05';
+const GAP = 0.16, LEAD = 0.15;
 const beats = [];
 let t = LEAD;
 story.beats.forEach((b, i) => {
   let file = null, dur;
   if (process.env.PIPER_MODEL) {
     const raw = path.join(tmp, `b${i}_raw.wav`); file = path.join(tmp, `b${i}.wav`);
-    execFileSync(process.env.PIPER_BIN || 'piper', ['--model', process.env.PIPER_MODEL, '--output_file', raw, '--length_scale', SPEED, '--sentence_silence', '0.08'],
+    execFileSync(process.env.PIPER_BIN || 'piper', ['--model', process.env.STORY_VOICE || process.env.PIPER_MODEL, '--output_file', raw, '--length_scale', SPEED, '--sentence_silence', '0.2', '--noise_w', '0.9'],
       { input: b.say, stdio: ['pipe', 'ignore', 'inherit'] });
     const af = `aresample=${SR},silenceremove=start_periods=1:start_threshold=-45dB:stop_periods=1:stop_threshold=-45dB:stop_duration=0.08,` +
-      `rubberband=pitch=${PITCH}:pitchq=quality,highpass=f=90,equalizer=f=3000:t=q:w=1:g=3,deesser=i=0.4`;
+      `rubberband=pitch=${PITCH}:formant=preserved:pitchq=quality,highpass=f=70,acompressor=threshold=0.25:ratio=2:attack=10:release=150`;
     try { execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-af', af, file]); }
     catch { // no rubberband in this ffmpeg build: classic speed-up pitch trick
-      execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-af', `asetrate=${Math.round(22050 * PITCH)},aresample=${SR},atempo=${(1 / PITCH).toFixed(4)},highpass=f=90`, file]);
+      execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-af', `aresample=${SR},highpass=f=70`, file]);
     }
     dur = durOf(file);
   } else dur = Math.max(0.6, b.say.split(/\s+/).length * 0.27);
@@ -74,9 +75,10 @@ for (let f = 0; f < N; f++) {
 }
 
 // ---------------------------------------------------------------- music bed
-const BED = process.env.STORY_MUSIC || path.join(ROOT, 'music/story-bed.mp3');
-let music = fs.existsSync(BED) ? BED : null;
-if (!music) {
+// Narrator only by default. STORY_MUSIC=<file> adds a music bed (ducked under the voice);
+// STORY_MUSIC=loop uses a small original loop.
+let music = process.env.STORY_MUSIC && process.env.STORY_MUSIC !== 'loop' && fs.existsSync(process.env.STORY_MUSIC) ? process.env.STORY_MUSIC : null;
+if (!music && process.env.STORY_MUSIC === 'loop') {
   // small original loop: soft plucked chords + bass + light hats, 100 bpm
   const b64 = await page.evaluate(async ({ secs, SR, seed }) => {
     const ac = new OfflineAudioContext(1, Math.ceil(secs * SR), SR), out = ac.createGain(); out.gain.value = 0.5; out.connect(ac.destination);
@@ -104,15 +106,18 @@ if (!music) {
 await browser.close(); server.close();
 
 // ---------------------------------------------------------------- mix + encode
-const args = ['-v', 'error', '-y', '-framerate', String(FPS), '-i', path.join(tmp, '%05d.jpg'), '-stream_loop', '-1', '-i', music];
-const parts = [`[1:a]aresample=${SR},volume=${process.env.STORY_MUSIC_VOL || 0.55},afade=t=out:st=${(TOTAL - 1).toFixed(2)}:d=1[m]`], voice = [];
-let idx = 2;
-for (const b of beats) if (b.file) { args.push('-i', b.file); parts.push(`[${idx}:a]aresample=${SR},adelay=${Math.round(b.start * 1000)},volume=1.6[v${idx}]`); voice.push(`[v${idx}]`); idx++; }
+const args = ['-v', 'error', '-y', '-framerate', String(FPS), '-i', path.join(tmp, '%05d.jpg')];
+const parts = [], voice = [];
+let idx = 1;
+if (music) { args.push('-stream_loop', '-1', '-i', music); parts.push(`[1:a]aresample=${SR},volume=${process.env.STORY_MUSIC_VOL || 0.4},afade=t=out:st=${(TOTAL - 1).toFixed(2)}:d=1[m]`); idx = 2; }
+for (const b of beats) if (b.file) { args.push('-i', b.file); parts.push(`[${idx}:a]aresample=${SR},adelay=${Math.round(b.start * 1000)}[v${idx}]`); voice.push(`[v${idx}]`); idx++; }
+const master = 'alimiter=limit=0.95,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000';
 let fc;
-if (voice.length) fc = parts.join(';') + `;${voice.join('')}amix=inputs=${voice.length}:normalize=0,asplit[vo][sc];[m][sc]sidechaincompress=threshold=0.03:ratio=6:attack=20:release=300[md];[vo][md]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.95,loudnorm=I=-14:TP=-1.5:LRA=11[a]`;
-else fc = parts.join(';') + ';[m]anull[a]';
+if (!voice.length) { args.push('-f', 'lavfi', '-i', `anullsrc=r=${SR}:cl=mono`); fc = `[${idx}:a]anull[a]`; }
+else if (!music) fc = parts.join(';') + `;${voice.join('')}amix=inputs=${voice.length}:normalize=0,apad,${master}[a]`;
+else fc = parts.join(';') + `;${voice.join('')}amix=inputs=${voice.length}:normalize=0,apad,asplit[vo][sc];[m][sc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=300[md];[vo][md]amix=inputs=2:duration=longest:normalize=0,${master}[a]`;
 fs.mkdirSync(path.dirname(path.resolve(outFile)), { recursive: true });
 execFileSync('ffmpeg', [...args, '-filter_complex', fc, '-map', '0:v', '-map', '[a]', '-t', TOTAL.toFixed(3),
-  '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', String(FPS), '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', outFile]);
+  '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', String(FPS), '-ac', '1', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', outFile]);
 if (!process.env.KEEP_FRAMES) fs.rmSync(tmp, { recursive: true, force: true });
 console.log(JSON.stringify({ out: outFile, seconds: +TOTAL.toFixed(2), beats: beats.length }));
