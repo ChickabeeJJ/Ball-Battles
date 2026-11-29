@@ -87,6 +87,7 @@ jobs:
           HEAD_MSG: ${{ github.event.head_commit.message }}
         run: |
           # test pushes can pick a story with [story:<id>] in the commit message
+          if printf '%s' "$HEAD_MSG" | grep -q '\[free-voice\]'; then unset ELEVENLABS_API_KEY; echo "free voice only"; fi
           if [ -z "$STORY" ]; then STORY=$(printf '%s' "$HEAD_MSG" | grep -o '\[story:[^]]*\]' | head -1 | sed 's/\[story:\(.*\)\]/\1/'); export STORY; fi
           node tools/story/run.mjs
       - name: Save the pre-rendered video to the 'story-ready' branch
