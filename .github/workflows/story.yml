@@ -1,12 +1,11 @@
 name: TikTok story (daily)
 
-# Posts one ~1 minute "In this town..." story video (narrator only) to TikTok every day at 23:07 UTC (7:07am Singapore,
-# 6:07pm US East). Stories queue on the 'stories' branch (format: tools/story/FORMAT.md).
+# Posts one ~1 minute "In this town..." story video to TikTok every 12 hours (11:07 and 23:07 UTC). Stories queue on the 'stories' branch (format: tools/story/FORMAT.md).
 on:
   push:
     branches: [story-go] # push here to test: dry run, unless the commit message contains [post]
   schedule:
-    - cron: '7 23 * * *'
+    - cron: '7 11,23 * * *' # every 12 hours: 7:07am and 7:07pm Singapore
   workflow_dispatch:
     inputs:
       dry_run:
