@@ -112,7 +112,7 @@ async function uploadPost(file, md, platforms) {
 }
 
 // ---------------------------------------------------------------- Zernio (zernio.com; free for 2 accounts)
-async function zernio(file, md, platforms) {
+export async function zernio(file, md, platforms) {
   const Z = 'https://zernio.com/api/v1', auth = { authorization: `Bearer ${env.ZERNIO_API_KEY}` };
   const jsonH = Object.assign({ 'content-type': 'application/json' }, auth);
   const acc = await json(await fetch(`${Z}/accounts`, { headers: auth }), 'zernio accounts');
@@ -133,7 +133,7 @@ async function zernio(file, md, platforms) {
   };
   if (platforms.includes('tiktok')) body.tiktokSettings = {
     privacy_level: env.TIKTOK_PRIVACY || 'PUBLIC_TO_EVERYONE', allow_comment: true, allow_duet: true, allow_stitch: true,
-    content_preview_confirmed: true, express_consent_given: true, media_type: 'video', video_made_with_ai: false,
+    content_preview_confirmed: true, express_consent_given: true, media_type: 'video', video_made_with_ai: !!md.ai,
   };
   const res = await json(await fetch(`${Z}/posts`, { method: 'POST', headers: Object.assign({ 'idempotency-key': md.key }, jsonH), body: JSON.stringify(body) }), 'zernio post');
   const post = res.post || res;

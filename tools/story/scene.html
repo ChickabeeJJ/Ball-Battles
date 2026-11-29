@@ -1,0 +1,501 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: 'Lilita One'; src: url('/fonts/lilita-one.woff2') format('woff2'); font-display: block; }
+html,body { margin:0; background:#000; }
+canvas { display:block; }
+</style></head>
+<body><canvas id="c" width="1080" height="1920"></canvas>
+<div style="font-family:'Lilita One';position:absolute;opacity:0">.</div>
+<script>
+// "In this town" story renderer: a small blocky 3D town drawn with Canvas 2D (flat-shaded boxes,
+// painter-sorted faces, near-plane clipping). Deterministic: draw(t) always gives the same frame.
+// Story format: tools/story/FORMAT.md
+(() => {
+const W = 1080, H = 1920, cv = document.getElementById('c'), g = cv.getContext('2d');
+
+// ------------------------------------------------------------------ math
+const V = (x, y, z) => [x, y, z];
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (a) => mul(a, 1 / Math.hypot(a[0], a[1], a[2]));
+const lerp = (a, b, k) => a + (b - a) * k;
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = (k) => 1 - Math.pow(1 - clamp(k), 3);
+// 3x3 matrices, row-major arrays of 9
+const I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+const mm = (A, B) => { const C = new Array(9); for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) C[r * 3 + c] = A[r * 3] * B[c] + A[r * 3 + 1] * B[3 + c] + A[r * 3 + 2] * B[6 + c]; return C; };
+const mv = (A, v) => [A[0] * v[0] + A[1] * v[1] + A[2] * v[2], A[3] * v[0] + A[4] * v[1] + A[5] * v[2], A[6] * v[0] + A[7] * v[1] + A[8] * v[2]];
+const Rx = (a) => { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, c, -s, 0, s, c]; };
+const Ry = (a) => { const c = Math.cos(a), s = Math.sin(a); return [c, 0, s, 0, 1, 0, -s, 0, c]; };
+const Rz = (a) => { const c = Math.cos(a), s = Math.sin(a); return [c, -s, 0, s, c, 0, 0, 0, 1]; };
+function rng(seed) { let h = 2166136261; for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return () => { h += 0x6d2b79f5; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const hex = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+
+// ------------------------------------------------------------------ lighting presets
+const TIMES = {
+  day:    { sky: ['#5fb8ff', '#d6f0ff'], ground: '#79c35a', fog: [214, 240, 255], tint: [1, 1, 1], amb: 0.58, dif: 0.5, sun: norm(V(-0.45, 0.8, 0.5)) },
+  sunset: { sky: ['#ff8a5c', '#ffd59a'], ground: '#8aa957', fog: [255, 205, 150], tint: [1.08, 0.9, 0.8], amb: 0.55, dif: 0.5, sun: norm(V(0.8, 0.35, 0.3)) },
+  night:  { sky: ['#071233', '#22396b'], ground: '#2b4a3a', fog: [30, 48, 90], tint: [0.5, 0.58, 0.92], amb: 0.42, dif: 0.3, sun: norm(V(-0.3, 0.8, 0.4)) },
+};
+let TM = TIMES.day;
+
+// ------------------------------------------------------------------ camera
+let cam = { pos: V(0, 3, 10), tgt: V(0, 1, 0), fov: 50 }, CR, CU, CF, FOC;
+function setCam(pos, tgt, fov) {
+  cam = { pos, tgt, fov };
+  CF = norm(sub(tgt, pos)); CR = norm(cross(CF, V(0, 1, 0))); CU = cross(CR, CF);
+  FOC = (H / 2) / Math.tan((fov * Math.PI / 180) / 2);
+}
+const toCam = (p) => { const d = sub(p, cam.pos); return [dot(d, CR), dot(d, CU), dot(d, CF)]; };
+const proj = (c) => [W / 2 + (c[0] / c[2]) * FOC, H / 2 - (c[1] / c[2]) * FOC];
+const NEAR = 0.15;
+function clipNear(poly) { // poly of camera-space points
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], ai = a[2] >= NEAR, bi = b[2] >= NEAR;
+    if (ai) out.push(a);
+    if (ai !== bi) { const k = (NEAR - a[2]) / (b[2] - a[2]); out.push([lerp(a[0], b[0], k), lerp(a[1], b[1], k), NEAR]); }
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ scene primitives
+// box: { c:[x,y,z], h:[hx,hy,hz] (half sizes), R: 3x3, col:[r,g,b], e: emissive, tex: {canvas} on +z face }
+const FACES = [[1, 3, 7, 5, V(1, 0, 0)], [0, 4, 6, 2, V(-1, 0, 0)], [2, 6, 7, 3, V(0, 1, 0)], [0, 1, 5, 4, V(0, -1, 0)], [4, 5, 7, 6, V(0, 0, 1)], [0, 2, 3, 1, V(0, 0, -1)]];
+let polys = [];
+function pushBox(b) {
+  const R = b.R || I3, vs = [];
+  for (let i = 0; i < 8; i++) vs.push(add(b.c, mv(R, [(i & 1 ? 1 : -1) * b.h[0], (i & 2 ? 1 : -1) * b.h[1], (i & 4 ? 1 : -1) * b.h[2]])));
+  for (let f = 0; f < 6; f++) {
+    const F = FACES[f], n = mv(R, F[4]);
+    const ctr = mul(add(add(vs[F[0]], vs[F[1]]), add(vs[F[2]], vs[F[3]])), 0.25);
+    if (dot(n, sub(cam.pos, ctr)) <= 0) continue;
+    polys.push({ pts: [vs[F[0]], vs[F[1]], vs[F[2]], vs[F[3]]], n, col: b.col, e: b.e, ctr, tex: f === 4 && b.tex ? b.tex : null, vs, depth: Math.hypot(...sub(ctr, cam.pos)) + (b.bias || 0) });
+  }
+}
+function shadeCol(col, n, ctr, e) {
+  let c;
+  if (e) c = col;
+  else {
+    const k = TM.amb + TM.dif * Math.max(0, dot(n, TM.sun)) + (n[1] < -0.5 ? -0.1 : 0);
+    c = [col[0] * k * TM.tint[0], col[1] * k * TM.tint[1], col[2] * k * TM.tint[2]];
+  }
+  const d = Math.hypot(...sub(ctr, cam.pos)), f = clamp((d - 35) / 90) * 0.85;
+  return [lerp(c[0], TM.fog[0], f), lerp(c[1], TM.fog[1], f), lerp(c[2], TM.fog[2], f)];
+}
+const rgb = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+function drawPoly(p) {
+  const cpts = clipNear(p.pts.map(toCam));
+  if (cpts.length < 3) return;
+  const s = cpts.map(proj);
+  const c = shadeCol(p.col, p.n, p.ctr, p.e);
+  g.beginPath(); g.moveTo(s[0][0], s[0][1]); for (let i = 1; i < s.length; i++) g.lineTo(s[i][0], s[i][1]); g.closePath();
+  g.fillStyle = rgb(c); g.fill();
+  g.strokeStyle = rgb(c); g.lineWidth = 1; g.stroke(); // hide hairline seams
+  if (p.tex && cpts.length === 4) {
+    // face texture: image top-left -> v7 (+x,+y), top-right -> v6, bottom-left -> v5
+    const P7 = proj(toCam(p.vs[7])), P6 = proj(toCam(p.vs[6])), P5 = proj(toCam(p.vs[5]));
+    const tw = p.tex.width, th = p.tex.height;
+    g.save(); g.clip();
+    g.setTransform((P6[0] - P7[0]) / tw, (P6[1] - P7[1]) / tw, (P5[0] - P7[0]) / th, (P5[1] - P7[1]) / th, P7[0], P7[1]);
+    g.drawImage(p.tex, 0, 0);
+    g.restore();
+    const k = (c[0] + c[1] + c[2]) / (p.col[0] + p.col[1] + p.col[2] + 1);
+    if (k < 0.98) { g.fillStyle = `rgba(0,0,0,${clamp(1 - k, 0, 0.6)})`; g.beginPath(); g.moveTo(s[0][0], s[0][1]); for (let i = 1; i < s.length; i++) g.lineTo(s[i][0], s[i][1]); g.fill(); }
+  }
+}
+function flatQuad(x0, z0, x1, z1, y, col) { // ground-ish quad, drawn before sorted geometry
+  const pts = [V(x0, y, z0), V(x1, y, z0), V(x1, y, z1), V(x0, y, z1)];
+  const ctr = V((x0 + x1) / 2, y, (z0 + z1) / 2);
+  drawPoly({ pts, n: V(0, 1, 0), col, ctr: add(cam.pos, V(0, -cam.pos[1], -12)) }); // fogged by the haze band instead
+}
+
+// ------------------------------------------------------------------ faces (mood textures)
+const faceCache = {};
+function faceTex(skin, mood) {
+  const key = skin + mood; if (faceCache[key]) return faceCache[key];
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  x.fillStyle = skin; x.fillRect(0, 0, 128, 128);
+  const ink = '#1b1b22';
+  x.fillStyle = ink; x.strokeStyle = ink; x.lineCap = 'round'; x.lineWidth = 7;
+  const eye = (cx, cy, w = 11, h = 19) => { x.beginPath(); x.ellipse(cx, cy, w / 2, h / 2, 0, 0, 7); x.fill(); };
+  const arc = (cx, cy, r, a0, a1) => { x.beginPath(); x.arc(cx, cy, r, a0, a1); x.stroke(); };
+  const line = (a, b, c2, d) => { x.beginPath(); x.moveTo(a, b); x.lineTo(c2, d); x.stroke(); };
+  switch (mood) {
+    case 'happy':
+      arc(42, 56, 10, Math.PI * 1.1, Math.PI * 1.9); arc(86, 56, 10, Math.PI * 1.1, Math.PI * 1.9);
+      x.beginPath(); x.moveTo(40, 76); x.quadraticCurveTo(64, 112, 88, 76); x.closePath(); x.fillStyle = '#7a1f2b'; x.fill(); x.stroke();
+      x.fillStyle = '#ff7f9a'; x.beginPath(); x.ellipse(64, 92, 10, 6, 0, 0, 7); x.fill(); break;
+    case 'sad':
+      eye(42, 58); eye(86, 58); line(30, 46, 50, 38); line(98, 46, 78, 38); arc(64, 104, 18, Math.PI * 1.15, Math.PI * 1.85); break;
+    case 'cry':
+      eye(42, 58); eye(86, 58); line(30, 46, 50, 38); line(98, 46, 78, 38); arc(64, 106, 16, Math.PI * 1.15, Math.PI * 1.85);
+      x.fillStyle = '#5ec8ff'; x.fillRect(36, 66, 10, 40); x.fillRect(82, 66, 10, 40); break;
+    case 'shocked':
+      x.fillStyle = '#fff'; x.beginPath(); x.arc(42, 54, 15, 0, 7); x.arc(86, 54, 15, 0, 7); x.fill();
+      x.lineWidth = 4; x.beginPath(); x.arc(42, 54, 15, 0, 7); x.stroke(); x.beginPath(); x.arc(86, 54, 15, 0, 7); x.stroke();
+      x.fillStyle = ink; eye(42, 55, 9, 9); eye(86, 55, 9, 9);
+      x.beginPath(); x.ellipse(64, 96, 12, 16, 0, 0, 7); x.fillStyle = '#7a1f2b'; x.fill(); x.lineWidth = 6; x.stroke(); break;
+    case 'smug':
+      line(32, 58, 52, 58); line(76, 58, 96, 58); line(32, 44, 52, 40); line(76, 40, 96, 44);
+      x.beginPath(); x.moveTo(48, 92); x.quadraticCurveTo(72, 100, 88, 82); x.stroke(); break;
+    case 'angry':
+      eye(42, 60); eye(86, 60); x.lineWidth = 8; line(28, 38, 54, 50); line(100, 38, 74, 50); x.lineWidth = 7; arc(64, 108, 16, Math.PI * 1.2, Math.PI * 1.8); break;
+    case 'blank':
+      eye(42, 58, 9, 9); eye(86, 58, 9, 9); line(54, 92, 74, 92); break;
+    default: // neutral
+      eye(42, 56); eye(86, 56); line(50, 90, 78, 90);
+  }
+  return (faceCache[key] = c);
+}
+
+// ------------------------------------------------------------------ props
+const P = (x, y, z, w, h, d, col, e) => ({ o: V(x, y, z), h: V(w / 2, h / 2, d / 2), col: hex(col), e });
+const PROPS = {
+  sandwich: [P(0, 0, 0, .62, .1, .46, '#e8b86a'), P(0, .08, 0, .68, .05, .52, '#6cc24a'), P(0, .13, 0, .6, .05, .44, '#e0453a'), P(0, .21, 0, .62, .12, .46, '#e8b86a')],
+  sock: [P(0, .18, 0, .24, .5, .22, '#f4f4f4'), P(0, -.1, .12, .24, .18, .46, '#f4f4f4'), P(0, .36, 0, .26, .08, .24, '#e04848'), P(0, .24, 0, .26, .06, .24, '#e04848')],
+  pizza: [P(0, 0, .1, .55, .07, .62, '#f2c14e'), P(0, .01, -.2, .58, .1, .1, '#c98b4b'), P(-.1, .05, .05, .12, .03, .12, '#c0392b'), P(.1, .05, .2, .12, .03, .12, '#c0392b')],
+  phone: [P(0, .12, 0, .3, .55, .06, '#222222'), P(0, .12, .035, .25, .46, .01, '#5fd3ff', 1)],
+  trophy: [P(0, .34, 0, .38, .36, .38, '#ffcc33'), P(0, .1, 0, .1, .2, .1, '#ffcc33'), P(0, -.02, 0, .34, .1, .3, '#8a5a2b'), P(.24, .38, 0, .1, .2, .06, '#ffcc33'), P(-.24, .38, 0, .1, .2, .06, '#ffcc33')],
+  balloon: [P(0, .55, 0, .03, 1.1, .03, '#dddddd'), P(0, 1.35, 0, .62, .72, .62, '#ff4f7b'), P(0, .95, 0, .1, .1, .1, '#ff4f7b')],
+  cake: [P(0, 0, 0, .62, .34, .62, '#f7c8d8'), P(0, .2, 0, .64, .08, .64, '#ffffff'), P(0, .36, 0, .06, .24, .06, '#6ec3ff'), P(0, .53, 0, .08, .1, .08, '#ffb400', 1)],
+  icecream: [P(0, 0, 0, .2, .42, .2, '#d9a066'), P(0, .3, 0, .34, .3, .34, '#ff9ec6'), P(0, .5, 0, .2, .14, .2, '#fff3b0')],
+  book: [P(0, .12, 0, .46, .6, .14, '#3a6fd8'), P(.02, .12, .01, .4, .56, .15, '#fbfbfb')],
+  money: [P(0, 0, 0, .52, .26, .3, '#5cbf5c'), P(0, 0, 0, .1, .28, .32, '#ffffff')],
+  burger: [P(0, 0, 0, .5, .12, .5, '#d89a4a'), P(0, .1, 0, .54, .1, .54, '#6b3b1f'), P(0, .17, 0, .56, .04, .56, '#ffd23f'), P(0, .27, 0, .5, .18, .5, '#e0a556')],
+  cookie: [P(0, .12, 0, .46, .46, .09, '#c98b4b'), P(-.1, .2, .05, .08, .08, .02, '#4a2a14'), P(.1, .05, .05, .08, .08, .02, '#4a2a14')],
+  gift: [P(0, .12, 0, .5, .5, .5, '#e84a5f'), P(0, .12, 0, .1, .52, .52, '#ffd23f'), P(0, .12, 0, .52, .52, .1, '#ffd23f'), P(0, .42, 0, .3, .1, .1, '#ffd23f')],
+  box: [P(0, .12, 0, .55, .45, .5, '#c8a26b'), P(0, .35, 0, .57, .03, .1, '#a07a45')],
+  basketball: [P(0, .12, 0, .48, .48, .48, '#ff8a2b'), P(0, .12, 0, .5, .04, .5, '#3a1c0a'), P(0, .12, 0, .04, .5, .5, '#3a1c0a')],
+  umbrella: [P(0, .65, 0, .05, 1.35, .05, '#333333'), P(0, 1.35, 0, 1.6, .14, 1.6, '#e84a5f'), P(0, 1.46, 0, 1.0, .12, 1.0, '#e84a5f')],
+  rock: [P(0, .05, 0, .46, .36, .42, '#8a8a8a'), P(.05, .2, 0, .3, .14, .3, '#9a9a9a')],
+  coffee: [P(0, .12, 0, .3, .42, .3, '#ffffff'), P(0, .1, 0, .32, .18, .32, '#a0673a'), P(0, .35, 0, .32, .06, .32, '#5a3a22')],
+  carrot: [P(0, .1, 0, .14, .56, .14, '#ff8a2b'), P(0, .45, 0, .2, .18, .06, '#5fbf4a')],
+  fish: [P(0, .1, 0, .14, .32, .62, '#8ab6d6'), P(0, .1, -.38, .06, .34, .16, '#6a96b6'), P(0, .16, .22, .15, .05, .05, '#1b1b22')],
+  banana: [P(0, .12, 0, .14, .58, .14, '#ffe14d'), P(0, .43, .04, .06, .08, .06, '#6b4a1f')],
+  flower: [P(0, .25, 0, .05, .6, .05, '#4caf50'), P(0, .6, 0, .3, .3, .1, '#ff6fa8'), P(0, .6, .03, .12, .12, .1, '#ffd23f')],
+  key: [P(0, .1, 0, .06, .4, .04, '#ffcc33'), P(0, .35, 0, .2, .16, .04, '#ffcc33'), P(.06, -.03, 0, .1, .06, .04, '#ffcc33')],
+  ticket: [P(0, .12, 0, .52, .28, .03, '#ffd23f'), P(0, .12, .02, .1, .28, .01, '#e04848')],
+  hotdog: [P(0, 0, 0, .2, .16, .72, '#e0a556'), P(0, .07, 0, .14, .12, .82, '#c2452d'), P(0, .13, 0, .05, .02, .6, '#ffd23f')],
+  guitar: [P(0, 0, 0, .5, .62, .16, '#c0392b'), P(0, .62, 0, .1, .74, .1, '#5a3a22'), P(0, 0, .09, .14, .14, .02, '#1b1b22')],
+  laptop: [P(0, 0, 0, .62, .05, .42, '#9a9aa0'), P(0, .22, -.2, .62, .42, .04, '#3a3a42'), P(0, .22, -.17, .56, .36, .01, '#5fd3ff', 1)],
+  donut: [P(0, .12, 0, .46, .46, .14, '#e0a556'), P(0, .12, .06, .4, .4, .04, '#ff8fc1'), P(0, .12, .09, .12, .12, .02, '#1b1b22')],
+  apple: [P(0, .12, 0, .38, .36, .38, '#e53935'), P(0, .34, 0, .04, .12, .04, '#6b4a1f'), P(.07, .37, 0, .12, .05, .06, '#4caf50')],
+  medal: [P(0, .2, 0, .08, .4, .02, '#3a6fd8'), P(0, -.05, 0, .26, .26, .05, '#ffcc33')],
+  shovel: [P(0, .6, 0, .06, 1.2, .06, '#8a5a2b'), P(0, -.1, 0, .3, .36, .05, '#9a9aa0')],
+  bread: [P(0, .1, 0, .3, .26, .6, '#d89a4a'), P(0, .22, 0, .26, .06, .56, '#b97a34')],
+  egg: [P(0, .12, 0, .3, .38, .3, '#fff8e7')],
+  pencil: [P(0, .2, 0, .08, .6, .08, '#ffcc33'), P(0, -.12, 0, .06, .1, .06, '#f2c79b'), P(0, .52, 0, .08, .06, .08, '#ff8fa3')],
+  potato: [P(0, .1, 0, .42, .28, .3, '#c79a5a')],
+  leaf: [P(0, .15, 0, .36, .44, .03, '#5fbf4a')],
+  spoon: [P(0, .2, 0, .05, .5, .03, '#c8c8d0'), P(0, .5, 0, .16, .2, .05, '#c8c8d0')],
+};
+// things that sit on the head instead of in the hand
+const HATS = {
+  crown: [P(0, 0, 0, .78, .2, .78, '#ffd23f'), P(.3, .17, .3, .12, .16, .12, '#ffd23f'), P(-.3, .17, .3, .12, .16, .12, '#ffd23f'), P(.3, .17, -.3, .12, .16, .12, '#ffd23f'), P(-.3, .17, -.3, .12, .16, .12, '#ffd23f'), P(0, 0, .4, .14, .1, .02, '#e53935')],
+  partyhat: [P(0, .05, 0, .5, .2, .5, '#ff4f7b'), P(0, .22, 0, .32, .2, .32, '#3fb6ff'), P(0, .38, 0, .16, .16, .16, '#ffd23f')],
+  tophat: [P(0, 0, 0, .9, .06, .9, '#1b1b22'), P(0, .3, 0, .6, .56, .6, '#1b1b22'), P(0, .08, 0, .62, .08, .62, '#e53935')],
+  headphones: [P(0, .1, 0, .8, .08, .2, '#2b2b33'), P(.4, -.25, 0, .1, .3, .3, '#ff4f7b'), P(-.4, -.25, 0, .1, .3, .3, '#ff4f7b')],
+};
+// animals that stand next to the character
+const PETS = {
+  dog: [P(0, .38, 0, .42, .34, .78, '#c98b4b'), P(0, .62, .46, .38, .34, .36, '#c98b4b'), P(0, .58, .67, .16, .12, .1, '#1b1b22'), P(.15, .78, .42, .08, .16, .1, '#8a5a2b'), P(-.15, .78, .42, .08, .16, .1, '#8a5a2b'),
+    P(.13, .12, .28, .1, .24, .1, '#c98b4b'), P(-.13, .12, .28, .1, .24, .1, '#c98b4b'), P(.13, .12, -.28, .1, .24, .1, '#c98b4b'), P(-.13, .12, -.28, .1, .24, .1, '#c98b4b'), P(0, .58, -.45, .08, .08, .26, '#c98b4b'),
+    P(.09, .68, .64, .06, .06, .02, '#1b1b22'), P(-.09, .68, .64, .06, .06, .02, '#1b1b22')],
+  cat: [P(0, .28, 0, .3, .26, .56, '#9a9aa6'), P(0, .48, .32, .3, .28, .28, '#9a9aa6'), P(.1, .66, .32, .08, .1, .08, '#9a9aa6'), P(-.1, .66, .32, .08, .1, .08, '#9a9aa6'),
+    P(0, .55, -.38, .06, .45, .06, '#9a9aa6'), P(.08, .52, .47, .05, .06, .01, '#1b1b22'), P(-.08, .52, .47, .05, .06, .01, '#1b1b22'), P(.1, .08, .18, .08, .16, .08, '#9a9aa6'), P(-.1, .08, .18, .08, .16, .08, '#9a9aa6'), P(.1, .08, -.18, .08, .16, .08, '#9a9aa6'), P(-.1, .08, -.18, .08, .16, .08, '#9a9aa6')],
+  pigeon: [P(0, .2, 0, .24, .22, .36, '#8f95a3'), P(0, .38, .14, .18, .18, .18, '#7d8391'), P(0, .36, .26, .06, .05, .08, '#f2a33a'), P(.06, .42, .22, .03, .04, .01, '#1b1b22'), P(-.06, .42, .22, .03, .04, .01, '#1b1b22'), P(0, .22, -.24, .2, .06, .16, '#6d7381'), P(.05, .04, 0, .03, .1, .03, '#f2a33a'), P(-.05, .04, 0, .03, .1, .03, '#f2a33a')],
+  duck: [P(0, .2, 0, .3, .24, .42, '#ffe14d'), P(0, .42, .16, .22, .22, .22, '#ffe14d'), P(0, .4, .32, .14, .06, .14, '#ff8a2b'), P(.07, .46, .27, .03, .04, .01, '#1b1b22'), P(-.07, .46, .27, .03, .04, .01, '#1b1b22')],
+};
+
+// ------------------------------------------------------------------ characters
+const SKINS = ['#f2c79b', '#e0ac7e', '#c68a5e', '#8d5a3b', '#f6d5b5', '#ffd9a8'];
+const SHIRTS = ['#e84a5f', '#3fb6ff', '#ffb400', '#8e5cf7', '#4caf50', '#ff7aa8', '#ff8a2b', '#ffffff', '#2b2b33', '#00bfa5'];
+const PANTS = ['#2b3a67', '#3a3a42', '#5a4632', '#1f6f8b', '#6b6b78', '#22252b'];
+const HAIRS = ['#2a1a10', '#5a3a1a', '#d9a441', '#1b1b22', '#a0522d', '#e8e8e8'];
+const ME = { skin: '#f2c79b', shirt: '#22b8a6', pants: '#26314f', hair: null, hat: 'beanie', hatCol: '#ff7a2b', shoes: '#1b1b22' };
+function npcLook(r) {
+  const p = (a) => a[Math.floor(r() * a.length)];
+  return { skin: p(SKINS), shirt: p(SHIRTS), pants: p(PANTS), hair: p(HAIRS), hat: r() < 0.3 ? 'cap' : null, hatCol: p(SHIRTS), shoes: '#1b1b22' };
+}
+// pose for an action at time t (seconds into the beat): limb angles + body offsets
+function pose(action, t, ph) {
+  const s = (f, a = 1) => Math.sin((t + ph) * f) * a;
+  const o = { lArm: [0, 0], rArm: [0, 0], lLeg: 0, rLeg: 0, head: 0, headYaw: 0, bob: 0, yaw: 0, fwd: 0, lean: 0 };
+  switch (action) {
+    case 'walk': o.lLeg = s(8, .6); o.rLeg = -o.lLeg; o.lArm = [-o.lLeg * .9, 0]; o.rArm = [o.lLeg * .9, 0]; o.bob = Math.abs(s(8, .06)); o.fwd = 1.5; break;
+    case 'run': o.lLeg = s(13, .95); o.rLeg = -o.lLeg; o.lArm = [-o.lLeg, 0]; o.rArm = [o.lLeg, 0]; o.bob = Math.abs(s(13, .14)); o.fwd = 4.2; o.lean = .18; break;
+    case 'cheer': o.lArm = [0, 2.7 + s(10, .25)]; o.rArm = [0, -2.7 - s(10, .25)]; o.bob = Math.abs(s(7, .35)); o.head = -.12; break;
+    case 'dance': o.lArm = [s(6, 1.2) - .3, 1.2 + s(6, .9)]; o.rArm = [-s(6, 1.2) - .3, -1.2 + s(6, .9)]; o.yaw = s(3, .5); o.bob = Math.abs(s(6, .2)); o.lLeg = s(6, .3); o.rLeg = -o.lLeg; break;
+    case 'jump': o.bob = Math.abs(s(4.5, 1.0)); o.lArm = [0, 1.8]; o.rArm = [0, -1.8]; o.lLeg = .25; o.rLeg = -.25; break;
+    case 'wave': o.rArm = [0, -2.6 + s(9, .35)]; o.bob = s(2, .02); break;
+    case 'sad': o.head = .38; o.lArm = [0, .08]; o.rArm = [0, -.08]; o.bob = s(1.5, .02) - .04; break;
+    case 'shocked': o.lArm = [-.2, 2.2]; o.rArm = [-.2, -2.2]; o.head = -.2; o.bob = t < .15 ? t * 2 : .3 - Math.min(.3, (t - .15) * 2); break;
+    case 'point': o.rArm = [-1.55, 0]; o.bob = s(2, .02); break;
+    case 'spin': o.yaw = (t + ph) * 7; o.lArm = [0, 1.4]; o.rArm = [0, -1.4]; o.bob = s(14, .05); break;
+    case 'shrug': { const k = ease(t * 3); o.lArm = [-.3 * k, .7 * k]; o.rArm = [-.3 * k, -.7 * k]; o.head = -.08; break; }
+    case 'sleep': o.head = .5; o.lean = .25; o.bob = s(1.2, .03) - .06; break;
+    case 'eat': o.rArm = [-1.9 - s(8, .25), .45]; o.bob = s(8, .02); break;
+    case 'hold': o.rArm = [-1.15, .55]; o.bob = s(2, .02); break;
+    case 'think': o.rArm = [-2.2, -.6]; o.head = -.1; o.headYaw = .2; break;
+    case 'clap': o.lArm = [-1.3, -.35 + s(14, .25)]; o.rArm = [-1.3, .35 - s(14, .25)]; o.bob = s(2, .02); break;
+    default: o.lArm = [s(2, .05), 0]; o.rArm = [-s(2, .05), 0]; o.bob = s(2, .015);
+  }
+  return o;
+}
+const PART = { leg: V(.23, .45, .23), torso: V(.5, .48, .25), arm: V(.2, .47, .22), head: V(.36, .36, .36) };
+function pushChar(ch, t) {
+  const L = ch.look, o = pose(ch.action, t, ch.ph || 0);
+  const yaw = ch.yaw + o.yaw;
+  const B = mm(Ry(yaw), Rx(o.lean));
+  let base = V(ch.x, o.bob * 0.6, ch.z);
+  if (o.fwd && ch.move !== false) base = add(base, mul(mv(Ry(ch.yaw), V(0, 0, 1)), o.fwd * t));
+  const sc = ch.scale || 1;
+  const put = (pivot, Rp, off, h, col, extra = {}) => { // part rotating about pivot (local), offset from pivot
+    const cl = add(pivot, mv(Rp, off));
+    pushBox(Object.assign({ c: add(base, mul(mv(B, cl), sc)), h: mul(h, sc), R: mm(B, Rp), col: hex(col) }, extra));
+  };
+  const hip = .92;
+  put(V(.24, hip, 0), Rx(-o.lLeg), V(0, -.45, 0), PART.leg, L.pants);
+  put(V(-.24, hip, 0), Rx(-o.rLeg), V(0, -.45, 0), PART.leg, L.pants);
+  put(V(.24, hip, 0), Rx(-o.lLeg), V(0, -.86, .04), V(.235, .05, .26), L.shoes);
+  put(V(-.24, hip, 0), Rx(-o.rLeg), V(0, -.86, .04), V(.235, .05, .26), L.shoes);
+  put(V(0, hip, 0), I3, V(0, .48, 0), PART.torso, L.shirt);
+  const sh = hip + .9;
+  const RL = mm(Rz(o.lArm[1]), Rx(o.lArm[0])), RR = mm(Rz(o.rArm[1]), Rx(o.rArm[0]));
+  put(V(.71, sh, 0), RL, V(0, -.42, 0), PART.arm, L.shirt);
+  put(V(-.71, sh, 0), RR, V(0, -.42, 0), PART.arm, L.shirt);
+  put(V(.71, sh, 0), RL, V(0, -.86, 0), V(.19, .06, .21), L.skin);
+  put(V(-.71, sh, 0), RR, V(0, -.86, 0), V(.19, .06, .21), L.skin);
+  const RH = mm(Ry(o.headYaw), Rx(o.head)), neck = V(0, hip + .97, 0);
+  put(neck, RH, V(0, .38, 0), PART.head, L.skin, { tex: faceTex(L.skin, ch.mood || 'neutral') });
+  if (L.hair && !L.hat) { put(neck, RH, V(0, .76, -.02), V(.38, .07, .38), L.hair); put(neck, RH, V(0, .5, -.34), V(.38, .3, .05), L.hair); }
+  if (L.hat === 'beanie') { put(neck, RH, V(0, .78, 0), V(.39, .12, .39), L.hatCol); put(neck, RH, V(0, .64, 0), V(.4, .06, .4), '#ffffff'); }
+  if (L.hat === 'cap') { put(neck, RH, V(0, .78, 0), V(.38, .08, .38), L.hatCol); put(neck, RH, V(0, .72, .46), V(.3, .025, .16), L.hatCol); }
+  if (ch.hat && HATS[ch.hat]) for (const p of HATS[ch.hat]) put(neck, RH, add(V(0, .86, 0), p.o), p.h, '#000', { col: p.col, e: p.e });
+  if (ch.prop && PROPS[ch.prop] || (ch.prop && !HATS[ch.prop] && !PETS[ch.prop])) {
+    // held in the right hand, kept upright
+    const hand = add(V(-.71, sh, 0), mv(RR, V(0, -.95, .1)));
+    const items = PROPS[ch.prop] || PROPS.gift;
+    for (const p of items) { const cl = add(hand, p.o); pushBox({ c: add(base, mul(mv(B, cl), sc)), h: mul(p.h, sc), R: B, col: p.col, e: p.e }); }
+  }
+  if (ch.pet && PETS[ch.pet]) {
+    const hop = ch.action === 'walk' || ch.action === 'run' ? 0 : Math.abs(Math.sin((t + (ch.ph || 0)) * 5)) * .06;
+    const pb = add(base, mv(Ry(ch.yaw), V(-1.05 * sc, hop, .35 * sc)));
+    for (const p of PETS[ch.pet]) pushBox({ c: add(pb, mv(Ry(ch.yaw), p.o)), h: p.h, R: Ry(ch.yaw), col: p.col, e: p.e });
+  }
+  return base;
+}
+
+// ------------------------------------------------------------------ the town
+let town = [], lamps = [], stars = [];
+function buildTown(seed) {
+  const r = rng(seed); town = []; lamps = []; stars = [];
+  const W2 = ['#ffd6a5', '#cdeac0', '#a0c4ff', '#ffadad', '#fdffb6', '#bdb2ff', '#ffc6ff', '#caffbf', '#f1e3c8'];
+  const ROOF = ['#b5523b', '#6b4a3a', '#3e5c76', '#7b3f61', '#4a6b3a'];
+  const box = (c, h, col, e) => town.push({ c, h, col: typeof col === 'string' ? hex(col) : col, e });
+  for (let z = 26; z > -150; z -= 12) {
+    for (const side of [-1, 1]) {
+      const hw = 3.4 + r() * 1.2, hh = 2.6 + r() * 1.6, hd = 3.6 + r(), x = side * (10.5 + r() * 1.5), wcol = W2[Math.floor(r() * W2.length)];
+      const zz = z + r() * 2;
+      box(V(x, hh, zz), V(hw, hh, hd), wcol);
+      const rc = ROOF[Math.floor(r() * ROOF.length)];
+      box(V(x, hh * 2 + .35, zz), V(hw + .4, .35, hd + .4), rc);
+      box(V(x, hh * 2 + 1.0, zz), V(hw * .7, .3, hd * .7), rc);
+      box(V(x, hh * 2 + 1.55, zz), V(hw * .38, .25, hd * .38), rc);
+      const fx = x - side * (hw + .02);
+      box(V(fx, 1.05, zz), V(.05, 1.05, .6), '#6b4226'); // door
+      for (const wz of [-hd * .55, hd * .55]) for (const wy of hh * 2 > 6 ? [1.6, 4.2] : [1.8]) {
+        town.push({ c: V(fx, wy, zz + wz), h: V(.06, .55, .55), col: hex('#9fd8ff'), win: true });
+      }
+      if (r() < 0.7) { // tree in front
+        const tz = zz + (r() < .5 ? -1 : 1) * (hd + 1.6), tx = side * 7.2;
+        box(V(tx, .9, tz), V(.22, .9, .22), '#7a4f2b');
+        const lc = ['#4caf50', '#43a047', '#66bb6a'][Math.floor(r() * 3)];
+        box(V(tx, 2.4, tz), V(1.1, .7, 1.1), lc); box(V(tx, 3.3, tz), V(.75, .5, .75), lc);
+      }
+    }
+    if (((z / 12) | 0) % 2 === 0) for (const side of [-1, 1]) {
+      const lx = side * 4.6, lz = z - 6;
+      box(V(lx, 1.8, lz), V(.08, 1.8, .08), '#3a3a42'); box(V(lx - side * .35, 3.6, lz), V(.45, .07, .12), '#3a3a42');
+      town.push({ c: V(lx - side * .7, 3.48, lz), h: V(.16, .07, .12), col: hex('#fff3c4'), lamp: true });
+      lamps.push(V(lx - side * .7, 3.4, lz));
+    }
+  }
+  // sidewalks in segments (so painter sorting stays correct)
+  for (let z = 30; z > -160; z -= 6) for (const side of [-1, 1]) town.push({ c: V(side * 4.25, .09, z - 3), h: V(1.25, .09, 3), col: hex('#c9c3b8'), walk: true });
+  for (let i = 0; i < 140; i++) stars.push([r() * W, r() * H * .45, r() * 2 + .6, r()]);
+}
+function drawTown() {
+  const night = TM === TIMES.night;
+  for (const b of town) {
+    if (b.win) { pushBox({ c: b.c, h: b.h, col: night ? hex('#ffd56b') : b.col, e: night }); continue; }
+    if (b.lamp) { pushBox({ c: b.c, h: b.h, col: b.col, e: night }); continue; }
+    pushBox(b);
+  }
+}
+
+// ------------------------------------------------------------------ story state
+let S = null, TL = null, cast = {};
+window.setup = (story, timeline) => {
+  S = story; TL = timeline; buildTown(story.id || 'town');
+  const r = rng((story.id || 'x') + 'cast');
+  cast.npcs = []; for (let i = 0; i < 12; i++) cast.npcs.push(npcLook(r));
+  cast.ph = []; for (let i = 0; i < 12; i++) cast.ph.push(r() * 6);
+  // time of day carries over from beat to beat
+  let time = story.time || 'day', weather = story.weather || null;
+  for (const b of story.beats) { if (b.time) time = b.time; if (b.weather !== undefined) weather = b.weather; b._time = time; b._weather = weather; }
+  return true;
+};
+
+function sky() {
+  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, TM.sky[0]); gr.addColorStop(0.55, TM.sky[1]); gr.addColorStop(1, TM.sky[1]);
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  if (TM === TIMES.night) {
+    for (const [x, y, s, k] of stars) { g.fillStyle = `rgba(255,255,255,${0.5 + k * 0.5})`; g.fillRect(x, y, s, s); }
+    g.fillStyle = '#fff6d8'; g.beginPath(); g.arc(W * .78, H * .12, 60, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,246,216,.12)'; g.beginPath(); g.arc(W * .78, H * .12, 110, 0, 7); g.fill();
+  } else {
+    // soft clouds
+    g.fillStyle = 'rgba(255,255,255,.75)';
+    for (const [cx, cy, s] of [[180, 230, 1], [760, 160, 1.3], [520, 360, .8]]) {
+      for (const [dx, dy, rr] of [[0, 0, 60], [55, -20, 70], [120, 0, 55], [60, 15, 60]]) { g.beginPath(); g.arc(cx + dx * s, cy + dy * s, rr * s, 0, 7); g.fill(); }
+    }
+  }
+}
+function groundAndRoad() {
+  flatQuad(-300, 60, 300, -400, 0, hex(TM.ground));
+  flatQuad(-3, 60, 3, -400, 0.01, hex('#4a4d55'));
+  for (let z = 40; z > -300; z -= 5) flatQuad(-.12, z, .12, z - 2.4, 0.02, hex('#f2f2f2'));
+  // distance haze along the horizon
+  const hz = proj(toCam(add(cam.pos, mul(norm(V(CF[0], 0, CF[2])), 2000))))[1];
+  const f = TM.fog, gr = g.createLinearGradient(0, hz - 40, 0, hz + 420);
+  gr.addColorStop(0, rgb(f, .95)); gr.addColorStop(1, rgb(f, 0));
+  g.fillStyle = gr; g.fillRect(-60, hz - 40, W + 120, 460);
+}
+function lampGlow() {
+  if (TM !== TIMES.night) return;
+  for (const L of lamps) {
+    const c = toCam(L); if (c[2] < .5) continue;
+    const [x, y] = proj(c), rr = 260 / c[2] * 6;
+    const gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, 'rgba(255,230,150,.55)'); gr.addColorStop(1, 'rgba(255,230,150,0)');
+    g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2);
+  }
+}
+function weatherFx(t, kind) {
+  if (!kind) return;
+  const r = rng('w' + Math.floor(t * 30));
+  if (kind === 'rain') { g.strokeStyle = 'rgba(200,220,255,.55)'; g.lineWidth = 3; g.beginPath(); for (let i = 0; i < 140; i++) { const x = r() * W, y = r() * H; g.moveTo(x, y); g.lineTo(x - 12, y + 60); } g.stroke(); g.fillStyle = 'rgba(40,60,90,.18)'; g.fillRect(0, 0, W, H); }
+  if (kind === 'snow') { g.fillStyle = 'rgba(255,255,255,.9)'; for (let i = 0; i < 120; i++) { const sx = (i * 97.3 + Math.sin(t + i) * 40) % W, sy = ((i * 211.7) + t * (80 + (i % 5) * 30)) % H; g.beginPath(); g.arc(sx, sy, 3 + (i % 3) * 2, 0, 7); g.fill(); } }
+}
+
+// shot layouts: returns the characters and camera for beat b at local time t
+function shot(b, t, dur) {
+  const k = dur > 0 ? t / dur : 0, chars = [], n = cast.npcs;
+  const others = b.others !== undefined ? b.others : (b.shot === 'crowd' || b.shot === 'town');
+  const act = b.action, prop = b.prop, mood = b.mood;
+  const mine = (o) => Object.assign({ look: ME, x: 0, z: 0, yaw: 0, action: act || (prop ? 'hold' : 'idle'), mood: mood || 'neutral', prop: PROPS[prop] || (!HATS[prop] && !PETS[prop] && prop) ? prop : null, hat: HATS[prop] ? prop : null, pet: PETS[prop] ? prop : null, ph: 0 }, o);
+  const npc = (i, o) => Object.assign({ x: 0, z: 0, yaw: 0, look: n[i % n.length], ph: cast.ph[i % 12], action: act || 'cheer', mood: mood || 'happy', prop: PROPS[prop] ? prop : null, hat: HATS[prop] ? prop : null, pet: PETS[prop] ? prop : null }, o);
+  const push = Math.sin(k * Math.PI / 2);
+  switch (b.shot) {
+    case 'town': {
+      const ac = act || 'walk';
+      for (let i = 0; i < 9; i++) chars.push(npc(i, { x: [-4.3, 4.3, -1.2, 1.4, -4.1, 4.4, 0.6, -2, 2.2][i], z: -2 - i * 3.2, yaw: i % 2 ? Math.PI : 0, action: ac, mood: mood || 'happy' }));
+      setCam(V(6.5 - k * 1.5, 8.5, 16 - k * 3), V(0, 1.2, -16), 52);
+      break;
+    }
+    case 'crowd': {
+      const spots = [[-2.6, -1.4], [2.6, -1.4], [-1.3, -2.4], [1.3, -2.4], [0, -0.6], [-3.6, -3.4], [3.6, -3.4], [0, -3.6]];
+      spots.forEach(([x, z], i) => chars.push(npc(i, { x, z, yaw: Math.atan2(-x * .15, 1) })));
+      setCam(V(.5 - k * .5, 3.3 - push * .3, 12 - push * 1.4), V(0, 1.9, -1.8), 48);
+      break;
+    }
+    case 'me': case 'closeup': {
+      chars.push(mine({ action: act || (prop ? 'hold' : 'idle'), mood: mood || 'neutral' }));
+      if (others) for (let i = 0; i < 5; i++) chars.push(npc(i, { x: [-3, 2.5, -1.2, 3.6, 0.8][i], z: -9 - i * 1.3, yaw: 0, action: b.othersAction || 'cheer', mood: 'happy', prop: PROPS[b.othersProp] ? b.othersProp : null }));
+      if (b.shot === 'closeup') setCam(V(.05, 2.3, 3.6 - push * .45), V(-.1, 1.95, 0), 45);
+      else setCam(V(.4, 2.3, 5.8 - push * .7), V(0, 1.72, 0), 45);
+      break;
+    }
+    case 'alone': {
+      chars.push(mine({ action: act || 'sad', mood: mood || 'sad' }));
+      if (others) for (let i = 0; i < 6; i++) chars.push(npc(i, { x: -4 + i * 1.6, z: -16 - (i % 2) * 2, yaw: 0, action: b.othersAction || 'cheer', mood: 'happy', prop: PROPS[b.othersProp] ? b.othersProp : null }));
+      setCam(V(-1.5 + k, 6.5 - push, 13 - push * 2), V(0, 1, -2), 50);
+      break;
+    }
+    case 'them': { // one other person, close
+      chars.push(npc(b.who || 0, { x: 0, z: 0, yaw: 0, action: act || (prop ? 'hold' : 'idle'), mood: mood || 'smug' }));
+      setCam(V(-.4, 2.3, 5.8 - push * .7), V(0, 1.72, 0), 45);
+      break;
+    }
+    case 'both': { // me and someone else, facing each other a bit
+      chars.push(mine({ x: 0.9, yaw: -0.45, action: act || 'idle', mood: mood || 'neutral' }));
+      chars.push(npc(b.who || 0, { x: -0.9, yaw: 0.45, action: b.othersAction || (b.othersProp ? 'hold' : 'idle'), mood: b.otherMood || 'smug', prop: PROPS[b.othersProp] ? b.othersProp : null }));
+      setCam(V(0, 2.4, 7.4 - push * .6), V(0, 1.55, 0), 46);
+      break;
+    }
+    default: { // 'street': me walking down the street
+      chars.push(mine({ action: act || 'walk', mood: mood || 'neutral', yaw: Math.PI, z: 4, move: true }));
+      if (others) for (let i = 0; i < 6; i++) chars.push(npc(i, { x: [-4.3, 4.3, -4.1, 4.4, -1.8, 2][i], z: -4 - i * 3, yaw: 0, action: b.othersAction || 'walk', mood: 'happy' }));
+      setCam(V(2.2, 3.4, 9 - t * 1.5 * .9), V(0, 1.4, -3 - t * 1.5), 50);
+    }
+  }
+  return chars;
+}
+
+// ------------------------------------------------------------------ captions
+function caption(word, age) {
+  if (!word) return;
+  const k = ease(age / 0.12), s = 0.75 + 0.25 * k;
+  g.save(); g.translate(W / 2, H * 0.63); g.scale(s, s);
+  let px = 138; g.font = `${px}px "Lilita One", sans-serif`;
+  while (g.measureText(word).width > W - 120 && px > 50) { px -= 4; g.font = `${px}px "Lilita One", sans-serif`; }
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  g.lineWidth = px * 0.2; g.strokeStyle = '#111'; g.strokeText(word, 0, 0);
+  g.fillStyle = '#ffffff'; g.fillText(word, 0, 0);
+  g.restore();
+}
+
+// ------------------------------------------------------------------ frame
+window.draw = (t) => {
+  let i = TL.beats.findIndex((x) => t < x.end); if (i < 0) i = TL.beats.length - 1;
+  const bt = TL.beats[i], b = S.beats[i], lt = Math.max(0, t - bt.start + (i === 0 ? bt.start : 0));
+  TM = TIMES[b._time] || TIMES.day;
+  polys = [];
+  const chars = shot(b, lt, bt.end - (i === 0 ? 0 : bt.start));
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  // little zoom punch on every cut
+  const punch = 1 + 0.045 * (1 - ease((t - (i === 0 ? 0 : bt.start)) / 0.22));
+  g.setTransform(punch, 0, 0, punch, W / 2 * (1 - punch), H / 2 * (1 - punch));
+  sky(); groundAndRoad();
+  // shadows
+  for (const ch of chars) {
+    const c = toCam(V(ch.x + (ch.move && pose(ch.action, lt, 0).fwd ? 0 : 0), 0.03, ch.z)); if (c[2] < .3) continue;
+    const [x, y] = proj(c), rx = 0.75 * FOC / c[2], ry = rx * 0.28;
+    g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill();
+  }
+  drawTown();
+  for (const ch of chars) pushChar(ch, lt);
+  polys.sort((a, b2) => b2.depth - a.depth);
+  for (const p of polys) drawPoly(p);
+  lampGlow();
+  weatherFx(t, b._weather);
+  // vignette
+  const vg = g.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.28)');
+  g.fillStyle = vg; g.fillRect(-50, -50, W + 100, H + 100);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  // current word
+  const words = bt.words || [];
+  let w = null, wa = 0;
+  for (const x of words) if (t >= x.t) { w = x.w; wa = t - x.t; }
+  if (t > bt.speechEnd + 0.35) w = null;
+  caption(w, wa);
+  return i;
+};
+window.frame = () => cv.toDataURL('image/jpeg', 0.9);
+})();
+</script></body></html>

@@ -9,13 +9,14 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as narrator from './narrator.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const [specFile, outFile = 'shorts-out/short.mp4'] = process.argv.slice(2);
 const spec = JSON.parse(fs.readFileSync(specFile, 'utf8'));
 const FPS = 30, W = 1080, H = 1920, SR = 48000;
 const HOOK = 1.4;      // seconds of title card before the fight starts
-const OUTRO = 3.8;     // seconds after the K.O. (finisher + winner card)
+const OUTRO = 4.6;     // seconds after the K.O. (finisher + winner card)
 const MAX_FIGHT = 50;  // hard cap on fight seconds in the video
 const SETTINGS = { sound: 0.8, dark: false, hitlag: true, parrylag: true, reverseB: false, vibrate: false, dmgNumbers: true, impact: false, callouts: true, kamiCine: true, finisher: true, speed: 1 };
 
@@ -204,34 +205,15 @@ const sfx = path.join(tmp, 'sfx.wav');
 fs.writeFileSync(sfx, Buffer.from(wavB64, 'base64'));
 await browser.close(); server.close();
 
-// Narrator (optional), spoken by Piper, an open-source offline TTS. The workflow installs it and sets
-// PIPER_MODEL; without it the video simply has no voice-over.
-//   intro:  "<A> versus <B>. Who wins?"   (two sentences, so Piper pauses naturally after the names)
-//   winner: "<W> wins!"                   (as the winner's name fades in)
-function speak(line, name) {
-  const raw = path.join(tmp, name + '_raw.wav'), out = path.join(tmp, name + '.wav');
-  execFileSync(process.env.PIPER_BIN || 'piper', ['--model', process.env.PIPER_MODEL, '--output_file', raw,
-    '--length_scale', process.env.PIPER_SPEED || '1.08', '--sentence_silence', '0.28'], { input: line, stdio: ['pipe', 'ignore', 'inherit'] });
-  // a touch deeper, keeping the formants so it stays clear (rubberband); fall back to a plain resample
-  const PITCH = +(process.env.PIPER_PITCH || 0.95);
-  const clean = `highpass=f=70,equalizer=f=250:t=q:w=1.2:g=-2,equalizer=f=3200:t=q:w=1:g=3,deesser=i=0.4`;
-  try {
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-af', `aresample=48000,rubberband=pitch=${PITCH}:formant=preserved:pitchq=quality,${clean}`, out]);
-  } catch {
-    console.error('rubberband not available, using plain pitch shift');
-    const sr = parseInt(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=sample_rate', '-of', 'csv=p=0', raw]).toString(), 10);
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-af', `asetrate=${Math.round(sr * PITCH)},aresample=48000,atempo=${(1 / PITCH).toFixed(4)},${clean}`, out]);
-  }
-  const dur = parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', out]).toString());
-  console.error(`narrator: "${line}" (${dur.toFixed(2)}s)`);
-  return { file: out, dur };
-}
+// Narrator (optional): tools/shorts/narrator.mjs. Without PIPER_MODEL the video has no voice-over.
+const speak = (line, name) => narrator.speak(line, path.join(tmp, name));
+const announce = (winner, name) => narrator.announce(winner, path.join(tmp, name));
 let narr = null, narrDur = 0, win = null;
-const WIN_AT = outroAt + 0.5; // when the winner's name appears on the card
+const WIN_AT = outroAt + 0.35; // when the winner's name appears on the card
 if (process.env.PIPER_MODEL) {
   try { ({ file: narr, dur: narrDur } = speak(`${spec.names[0]} versus ${spec.names[1]}. Who wins?`, 'narr')); }
   catch (e) { console.error('narrator failed, continuing without voice-over:', e.message); narr = null; }
-  try { win = speak(`${spec.winnerName} wins!`, 'win'); } catch (e) { console.error('winner line failed:', e.message); }
+  try { win = announce(spec.winnerName, 'win'); } catch (e) { console.error('winner line failed:', e.message); }
 }
 
 // Music bed: alternate the owner's two tracks, ducked under the narrator, faded out at the end.

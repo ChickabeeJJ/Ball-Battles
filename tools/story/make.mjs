@@ -1,0 +1,118 @@
+// Renders one "In this town..." story (tools/story/FORMAT.md) into a 1080x1920 TikTok video:
+// fast pitched-up narration (Piper), one-word captions, blocky 3D town, music bed.
+//   node tools/story/make.mjs story.json out.mp4
+// Env: PIPER_MODEL (voice; without it the video has no voice), STORY_MUSIC (music bed; default
+// music/story-bed.mp3, falling back to a small original loop rendered in the page).
+import { chromium } from 'playwright';
+import { execFileSync } from 'node:child_process';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const [storyFile, outFile = 'story-out/story.mp4'] = process.argv.slice(2);
+const story = JSON.parse(fs.readFileSync(storyFile, 'utf8'));
+const FPS = 30, W = 1080, H = 1920, SR = 48000;
+const tmp = path.join(path.dirname(path.resolve(outFile)), '_story');
+fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive: true });
+const durOf = (f) => parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).toString());
+
+// ---------------------------------------------------------------- narration, one clip per beat
+// TikTok-style read: quick (length_scale 0.84), pitched up ~2 semitones, clear.
+const SPEED = process.env.STORY_SPEED || '0.84', PITCH = process.env.STORY_PITCH || '1.13';
+const GAP = 0.14, LEAD = 0.2;
+const beats = [];
+let t = LEAD;
+story.beats.forEach((b, i) => {
+  let file = null, dur;
+  if (process.env.PIPER_MODEL) {
+    const raw = path.join(tmp, `b${i}_raw.wav`); file = path.join(tmp, `b${i}.wav`);
+    execFileSync(process.env.PIPER_BIN || 'piper', ['--model', process.env.PIPER_MODEL, '--output_file', raw, '--length_scale', SPEED, '--sentence_silence', '0.08'],
+      { input: b.say, stdio: ['pipe', 'ignore', 'inherit'] });
+    const af = `aresample=${SR},silenceremove=start_periods=1:start_threshold=-45dB:stop_periods=1:stop_threshold=-45dB:stop_duration=0.08,` +
+      `rubberband=pitch=${PITCH}:pitchq=quality,highpass=f=90,equalizer=f=3000:t=q:w=1:g=3,deesser=i=0.4`;
+    try { execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-af', af, file]); }
+    catch { // no rubberband in this ffmpeg build: classic speed-up pitch trick
+      execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-af', `asetrate=${Math.round(22050 * PITCH)},aresample=${SR},atempo=${(1 / PITCH).toFixed(4)},highpass=f=90`, file]);
+    }
+    dur = durOf(file);
+  } else dur = Math.max(0.6, b.say.split(/\s+/).length * 0.27);
+  const hold = b.hold || 0; // optional extra beat of silence for a punchline
+  beats.push({ start: t, speechEnd: t + dur, end: t + dur + GAP + hold, file, say: b.say });
+  t += dur + GAP + hold;
+});
+const TOTAL = t + 0.9;
+beats[beats.length - 1].end = TOTAL;
+// word timing inside each clip, weighted by word length (+ a little for punctuation pauses)
+for (const b of beats) {
+  const words = b.say.split(/\s+/).filter(Boolean);
+  const wt = words.map((w) => w.replace(/[^\w']/g, '').length + 2 + (/[.,!?…]$/.test(w) ? 3 : 0));
+  const sum = wt.reduce((a, x) => a + x, 0); let acc = 0;
+  b.words = words.map((w, i) => { const x = { t: b.start + (acc / sum) * (b.speechEnd - b.start), w: w.replace(/[",]/g, '') }; acc += wt[i]; return x; });
+}
+console.error(`story ${story.id}: ${beats.length} beats, ${TOTAL.toFixed(1)}s`);
+
+// ---------------------------------------------------------------- frames
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2' };
+const server = http.createServer((req, res) => {
+  const p = path.join(ROOT, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  if (!p.startsWith(ROOT) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'content-type': MIME[path.extname(p)] || 'application/octet-stream' }); fs.createReadStream(p).pipe(res);
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: W, height: H } });
+page.on('pageerror', (e) => console.error('pageerror', e.message));
+await page.goto(`http://127.0.0.1:${server.address().port}/tools/story/scene.html`);
+await page.evaluate(() => document.fonts.load('118px "Lilita One"'));
+await page.evaluate(([s, tl]) => window.setup(s, tl), [story, { beats }]);
+const N = Math.ceil(TOTAL * FPS);
+for (let f = 0; f < N; f++) {
+  const data = await page.evaluate((tt) => { window.draw(tt); return window.frame(); }, f / FPS);
+  fs.writeFileSync(path.join(tmp, String(f).padStart(5, '0') + '.jpg'), Buffer.from(data.split(',')[1], 'base64'));
+}
+
+// ---------------------------------------------------------------- music bed
+const BED = process.env.STORY_MUSIC || path.join(ROOT, 'music/story-bed.mp3');
+let music = fs.existsSync(BED) ? BED : null;
+if (!music) {
+  // small original loop: soft plucked chords + bass + light hats, 100 bpm
+  const b64 = await page.evaluate(async ({ secs, SR, seed }) => {
+    const ac = new OfflineAudioContext(1, Math.ceil(secs * SR), SR), out = ac.createGain(); out.gain.value = 0.5; out.connect(ac.destination);
+    const bpm = 100, beat = 60 / bpm, f = (m) => 440 * Math.pow(2, (m - 69) / 12);
+    const progs = [[[60, 64, 67], [55, 59, 62], [57, 60, 64], [53, 57, 60]], [[57, 60, 64], [53, 57, 60], [60, 64, 67], [55, 59, 62]], [[62, 65, 69], [55, 59, 62], [60, 64, 67], [57, 60, 64]]];
+    let h = 0; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    const prog = progs[h % progs.length];
+    const note = (m, t0, d, type, vol) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f(m); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0008, t0 + d); o.connect(g).connect(out); o.start(t0); o.stop(t0 + d + 0.05); };
+    const noise = ac.createBuffer(1, SR * 0.05, SR); const nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = (Math.random() * 2 - 1) * (1 - i / nd.length);
+    for (let bar = 0; bar * 4 * beat < secs; bar++) {
+      const ch = prog[bar % 4], t0 = bar * 4 * beat;
+      note(ch[0] - 24, t0, beat * 3.5, 'sine', 0.35); note(ch[0] - 24, t0 + beat * 2.5, beat * 1.4, 'sine', 0.25);
+      for (let s = 0; s < 8; s++) note(ch[[0, 1, 2, 1, 0, 2, 1, 2][s]] + 12, t0 + s * beat / 2, beat * 0.9, 'triangle', s % 2 ? 0.07 : 0.1);
+      for (let s = 0; s < 8; s++) { const src = ac.createBufferSource(), hp = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = noise; hp.type = 'highpass'; hp.frequency.value = 7000; g.gain.value = s % 2 ? 0.05 : 0.1; src.connect(hp).connect(g).connect(out); src.start(t0 + s * beat / 2); }
+      for (const k of [0, 2]) { const o = ac.createOscillator(), g = ac.createGain(), t1 = t0 + k * beat; o.frequency.setValueAtTime(120, t1); o.frequency.exponentialRampToValueAtTime(45, t1 + 0.15); g.gain.setValueAtTime(0.5, t1); g.gain.exponentialRampToValueAtTime(0.001, t1 + 0.2); o.connect(g).connect(out); o.start(t1); o.stop(t1 + 0.25); }
+    }
+    const buf = await ac.startRendering(), d = buf.getChannelData(0), n = d.length;
+    const dv = new DataView(new ArrayBuffer(44 + n * 2)); const w = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, SR, true); dv.setUint32(28, SR * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); w(36, 'data'); dv.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) dv.setInt16(44 + i * 2, Math.max(-1, Math.min(1, d[i])) * 32767, true);
+    const bytes = new Uint8Array(dv.buffer); let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s);
+  }, { secs: TOTAL + 1, SR, seed: story.id || 'x' });
+  music = path.join(tmp, 'music.wav'); fs.writeFileSync(music, Buffer.from(b64, 'base64'));
+}
+await browser.close(); server.close();
+
+// ---------------------------------------------------------------- mix + encode
+const args = ['-v', 'error', '-y', '-framerate', String(FPS), '-i', path.join(tmp, '%05d.jpg'), '-stream_loop', '-1', '-i', music];
+const parts = [`[1:a]aresample=${SR},volume=${process.env.STORY_MUSIC_VOL || 0.55},afade=t=out:st=${(TOTAL - 1).toFixed(2)}:d=1[m]`], voice = [];
+let idx = 2;
+for (const b of beats) if (b.file) { args.push('-i', b.file); parts.push(`[${idx}:a]aresample=${SR},adelay=${Math.round(b.start * 1000)},volume=1.6[v${idx}]`); voice.push(`[v${idx}]`); idx++; }
+let fc;
+if (voice.length) fc = parts.join(';') + `;${voice.join('')}amix=inputs=${voice.length}:normalize=0,asplit[vo][sc];[m][sc]sidechaincompress=threshold=0.03:ratio=6:attack=20:release=300[md];[vo][md]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.95,loudnorm=I=-14:TP=-1.5:LRA=11[a]`;
+else fc = parts.join(';') + ';[m]anull[a]';
+fs.mkdirSync(path.dirname(path.resolve(outFile)), { recursive: true });
+execFileSync('ffmpeg', [...args, '-filter_complex', fc, '-map', '0:v', '-map', '[a]', '-t', TOTAL.toFixed(3),
+  '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', String(FPS), '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', outFile]);
+if (!process.env.KEEP_FRAMES) fs.rmSync(tmp, { recursive: true, force: true });
+console.log(JSON.stringify({ out: outFile, seconds: +TOTAL.toFixed(2), beats: beats.length }));
