@@ -433,6 +433,15 @@
         privacyPolicy.style.display = 'block';
         privacyPolicy.style.textAlign = 'center';
         privacyPolicy.style.textDecoration = 'none';
+        // Tip jar: web only. Google Play doesn't allow outside payment links in the Android app.
+        const inApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+        if (!inApp) {
+          const coffee = el('a', 'btn bmc-btn', '<span class="bmc-ic">☕</span> Buy me a coffee');
+          coffee.href = 'https://buymeacoffee.com/luojj2019o';
+          coffee.target = '_blank'; coffee.rel = 'noopener noreferrer';
+          coffee.onclick = () => BB.audio.play('click');
+          body.appendChild(coffee);
+        }
         body.appendChild(privacyPolicy);
         body.appendChild(tut);
       }, { onClose: () => app.onSettingsClosed() });
