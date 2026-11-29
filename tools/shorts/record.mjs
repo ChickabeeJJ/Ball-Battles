@@ -218,6 +218,7 @@ function speak(line, name) {
   try {
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-af', `aresample=48000,rubberband=pitch=${PITCH}:formant=preserved:pitchq=quality,${clean}`, out]);
   } catch {
+    console.error('rubberband not available, using plain pitch shift');
     const sr = parseInt(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=sample_rate', '-of', 'csv=p=0', raw]).toString(), 10);
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-af', `asetrate=${Math.round(sr * PITCH)},aresample=48000,atempo=${(1 / PITCH).toFixed(4)},${clean}`, out]);
   }
