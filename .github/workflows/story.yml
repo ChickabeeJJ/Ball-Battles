@@ -5,7 +5,8 @@ on:
   push:
     branches: [story-go] # push here to test: dry run, unless the commit message contains [post]
   schedule:
-    - cron: '7 11,23 * * *' # every 12 hours: 7:07am and 7:07pm Singapore
+    - cron: '40 10,22 * * *' # pre-render the next story (written by the trend task at :00)
+    - cron: '7 11,23 * * *'  # post it: every 12 hours, 7:07am and 7:07pm Singapore
   workflow_dispatch:
     inputs:
       dry_run:
@@ -62,9 +63,16 @@ jobs:
           git fetch --depth 1 origin stories
           mkdir queue && git --work-tree=queue checkout FETCH_HEAD -- . && git reset -q
           ls queue
+      - name: Get pre-rendered videos
+        run: |
+          mkdir -p ready
+          if git fetch -q --depth 1 origin story-ready 2>/dev/null; then git --work-tree=ready checkout FETCH_HEAD -- . && git reset -q; fi
+          ls ready
       - name: Render and post
         env:
           STORY_DIR: queue
+          READY_DIR: ready
+          MODE: ${{ github.event.schedule == '40 10,22 * * *' && 'prerender' || 'post' }}
           STORY: ${{ inputs.story }}
           DRY_RUN: ${{ ((github.event_name == 'workflow_dispatch' && inputs.dry_run) || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[post]'))) && '1' || '' }}
           PIPER_MODEL: voices/voice.onnx
@@ -81,6 +89,12 @@ jobs:
           # test pushes can pick a story with [story:<id>] in the commit message
           if [ -z "$STORY" ]; then STORY=$(printf '%s' "$HEAD_MSG" | grep -o '\[story:[^]]*\]' | head -1 | sed 's/\[story:\(.*\)\]/\1/'); export STORY; fi
           node tools/story/run.mjs
+      - name: Save the pre-rendered video to the 'story-ready' branch
+        if: success() && hashFiles('story-out/ready/*.mp4') != ''
+        run: |
+          D=$(mktemp -d); cp story-out/ready/*.mp4 "$D/"
+          cd "$D" && git init -q -b story-ready && git config user.name bot && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add . && git commit -qm "Ready: $(ls *.mp4)" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" HEAD:story-ready
       - name: Record as posted
         if: success() && hashFiles('story-out/posted.json') != ''
         run: |

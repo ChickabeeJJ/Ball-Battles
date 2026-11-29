@@ -25,7 +25,7 @@ const durOf = (f) => parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_e
 async function eleven(text, out) {
   const voice = process.env.STORY_ELEVEN_VOICE || 'pNInz6obpgDQGcFmaJgB'; // "Adam" (premade)
   const body = { text, model_id: process.env.STORY_ELEVEN_MODEL || 'eleven_multilingual_v2',
-    voice_settings: { stability: +(process.env.STORY_ELEVEN_STABILITY || 0.35), similarity_boost: 0.8, style: +(process.env.STORY_ELEVEN_STYLE || 0.45), use_speaker_boost: true, speed: +(process.env.STORY_ELEVEN_SPEED || 1.1) } };
+    voice_settings: { stability: +(process.env.STORY_ELEVEN_STABILITY || 0.35), similarity_boost: 0.8, style: +(process.env.STORY_ELEVEN_STYLE || 0.45), use_speaker_boost: true, speed: +(process.env.STORY_ELEVEN_SPEED || 1.05) } };
   for (let attempt = 0; attempt < 4; attempt++) {
     const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=mp3_44100_128`, { method: 'POST', headers: { 'xi-api-key': process.env.ELEVENLABS_API_KEY, 'content-type': 'application/json' }, body: JSON.stringify(body) });
     if (res.ok) { fs.writeFileSync(out, Buffer.from(await res.arrayBuffer())); return; }
@@ -45,7 +45,7 @@ const VOICE_PITCH = process.env.STORY_VOICE_PITCH || '1.3';
 let ENGINE = process.env.ELEVENLABS_API_KEY ? 'eleven' : process.env.KOKORO_MODEL ? 'kokoro' : process.env.PIPER_MODEL ? 'piper' : 'none';
 async function sentenceClip(sen, raw) {
   if (ENGINE === 'eleven') { await eleven(sen, raw + '.mp3'); return raw + '.mp3'; }
-  execFileSync('python3', [path.join(ROOT, 'tools/story/kokoro_tts.py'), process.env.STORY_KOKORO_VOICE || 'am_adam', process.env.STORY_KOKORO_SPEED || '1.1', raw + '.wav'],
+  execFileSync('python3', [path.join(ROOT, 'tools/story/kokoro_tts.py'), process.env.STORY_KOKORO_VOICE || 'am_adam', process.env.STORY_KOKORO_SPEED || '1.05', raw + '.wav'],
     { input: sen.replace(/\.+$/, '!'), stdio: ['pipe', 'ignore', 'inherit'] });
   return raw + '.wav';
 }

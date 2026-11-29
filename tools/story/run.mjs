@@ -2,6 +2,7 @@
 // into STORY_DIR), render it, post it to TikTok through Zernio, and record it as posted.
 //   STORY_DIR=queue node tools/story/run.mjs        STORY=004-dance  (force one)   DRY_RUN=1
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,8 +20,19 @@ const story = JSON.parse(fs.readFileSync(path.join(DIR, pickFile), 'utf8'));
 story.id = story.id || pickFile.replace(/\.json$/, '');
 console.log(`story ${story.id}: ${story.beats.map((b) => b.say).join(' ')}`);
 
+// Videos are rendered ahead of time (MODE=prerender, ~25 min before posting) into READY_DIR/<id>.mp4;
+// at post time a ready video for the same story text is posted as-is, otherwise it renders now.
+const MODE = process.env.MODE || 'post', READY = process.env.READY_DIR || 'ready';
 const video = path.join(OUT, 'story.mp4');
-execFileSync('node', [path.join(here, 'make.mjs'), path.join(DIR, pickFile), video], { stdio: 'inherit' });
+const sig = createHash('sha1').update(fs.readFileSync(path.join(DIR, pickFile))).digest('hex').slice(0, 12);
+const ready = path.join(READY, `${story.id}-${sig}.mp4`);
+if (MODE === 'post' && fs.existsSync(ready)) { fs.copyFileSync(ready, video); console.log('using the pre-rendered video', ready); }
+else execFileSync('node', [path.join(here, 'make.mjs'), path.join(DIR, pickFile), video], { stdio: 'inherit' });
+if (MODE === 'prerender') {
+  fs.mkdirSync(path.join(OUT, 'ready'), { recursive: true });
+  fs.copyFileSync(video, path.join(OUT, 'ready', path.basename(ready)));
+  console.log('pre-rendered', path.basename(ready)); process.exit(0);
+}
 
 const tags = story.hashtags || ['inthistown', 'storytime', 'animation', 'fyp'];
 const caption = `${story.caption} ${tags.map((t) => '#' + t).join(' ')}`.slice(0, 2200);
