@@ -5,7 +5,9 @@ name: Shorts (YouTube + TikTok)
 # its saved state lives on the 'shorts-state' branch. Setup: docs/SHORTS.md
 on:
   schedule:
-    - cron: '7 1,7,13,19 * * *'
+    # Checks every 30 minutes and posts once per 6-hour slot (01, 07, 13, 19 UTC), so a late or
+    # skipped GitHub schedule only delays a video instead of losing it.
+    - cron: '7,37 * * * *'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -30,30 +32,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: Install Playwright + Chromium + ffmpeg
-        run: |
-          npm install --no-audit --no-fund --no-save playwright@1.56.1
-          npx playwright install --with-deps chromium
-          which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install narrator voice (Piper, open-source offline TTS)
-        run: |
-          pip install --quiet piper-tts==1.2.0
-          mkdir -p voices
-          V=https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US/ryan/high
-          curl -sSfL -o voices/voice.onnx "$V/en_US-ryan-high.onnx"
-          curl -sSfL -o voices/voice.onnx.json "$V/en_US-ryan-high.onnx.json"
-          echo "Testing the voice." | piper --model voices/voice.onnx --output_file voices/test.wav
-          ls -la voices
-
       - name: Load ball progression state
         run: |
           mkdir -p shorts-out
@@ -63,11 +41,51 @@ jobs:
             echo "No saved state yet: starting with the first 8 balls."
           fi
 
+      - name: Is a video due?
+        id: due
+        env:
+          SLOT_IN: ${{ inputs.slot }}
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          KEY=$(python3 -c "import datetime as d; n=d.datetime.now(d.timezone.utc); hs=[x for x in (1,7,13,19) if x<=n.hour]; t=n if hs else n-d.timedelta(days=1); h=hs[-1] if hs else 19; print(f'{t:%Y-%m-%d}#{h:02d}')")
+          LAST=$(jq -r '.last.slot // ""' shorts-out/state.json 2>/dev/null || true)
+          echo "slot $KEY, last posted $LAST"
+          if [ "$LAST" = "$KEY" ]; then echo "go=false" >> "$GITHUB_OUTPUT"; else echo "go=true" >> "$GITHUB_OUTPUT"; echo "slot=$KEY" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/setup-node@v4
+        if: steps.due.outputs.go == 'true'
+        with:
+          node-version: '22'
+
+      - name: Install Playwright + Chromium + ffmpeg
+        if: steps.due.outputs.go == 'true'
+        run: |
+          npm install --no-audit --no-fund --no-save playwright@1.56.1
+          npx playwright install --with-deps chromium
+          which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+
+      - uses: actions/setup-python@v5
+        if: steps.due.outputs.go == 'true'
+        with:
+          python-version: '3.11'
+
+      - name: Install narrator voice (Piper, open-source offline TTS)
+        if: steps.due.outputs.go == 'true'
+        run: |
+          pip install --quiet piper-tts==1.2.0
+          mkdir -p voices
+          V=https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US/ryan/high
+          curl -sSfL -o voices/voice.onnx "$V/en_US-ryan-high.onnx"
+          curl -sSfL -o voices/voice.onnx.json "$V/en_US-ryan-high.onnx.json"
+          echo "Testing the voice." | piper --model voices/voice.onnx --output_file voices/test.wav
+          ls -la voices
+
       - name: Render and publish
+        if: steps.due.outputs.go == 'true'
         env:
           # one video per schedule line per day; re-runs of a failed job make the identical video
           SLOT: ${{ inputs.slot }}
-          SCHEDULE: ${{ github.event.schedule }}
+          DUE_SLOT: ${{ steps.due.outputs.slot }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
           # TikTok is off until the 'In this town' story videos are ready (YouTube gets the ball battles)
           PUBLISH_TIKTOK: 'off'
@@ -88,13 +106,11 @@ jobs:
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
           TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
         run: |
-          if [ -z "$SLOT" ]; then
-            if [ -n "$SCHEDULE" ]; then export SLOT="$(date -u +%F)#$(date -u +%H)"; fi
-          fi
+          if [ -z "$SLOT" ] && [ -n "$DUE_SLOT" ]; then export SLOT="$DUE_SLOT"; fi
           node tools/shorts/run.mjs
 
       - name: Save ball progression state
-        if: success() && hashFiles('shorts-out/state-next.json') != ''
+        if: steps.due.outputs.go == 'true' && (success() && hashFiles('shorts-out/state-next.json') != '')
         run: |
           D=$(mktemp -d)
           cp shorts-out/state-next.json "$D/state.json"
@@ -108,7 +124,7 @@ jobs:
           echo "Saved: pool $(jq .pool state.json), $(jq '.done|length' state.json) pairs done"
 
       - name: Save rotated TikTok refresh token
-        if: always() && hashFiles('shorts-out/tiktok_refresh_token.txt') != ''
+        if: steps.due.outputs.go == 'true' && (always() && hashFiles('shorts-out/tiktok_refresh_token.txt') != '')
         env:
           GH_TOKEN: ${{ secrets.SECRETS_PAT }}
         run: |
@@ -120,7 +136,7 @@ jobs:
           rm -f shorts-out/tiktok_refresh_token.txt
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: steps.due.outputs.go == 'true' && (always())
         with:
           name: short-${{ github.run_id }}
           path: |

@@ -27,7 +27,9 @@ const NAME = (id) => BB.ITEMS.find((i) => i.id === id).name;
 // remaining unplayed pairs; after every pair has had a video, a fresh cycle starts.
 const RANK = { common: 0, rare: 1, epic: 2, legendary: 3, iridescent: 4 };
 const tabOf = (it) => (it.kami || it.dailyOnly || it.eventOnly || it.seasonBall ? 'special' : 'weapon');
-const MENU = ITEMS.filter((i) => i.cat !== 'hidden' && tabOf(i) === 'weapon').sort((a, b) => RANK[a.rarity] - RANK[b.rarity]).map((i) => i.id);
+// Dummy never fights back, so it is left out of the videos entirely.
+const EXCLUDE = ['dummy'];
+const MENU = ITEMS.filter((i) => i.cat !== 'hidden' && tabOf(i) === 'weapon' && !EXCLUDE.includes(i.id)).sort((a, b) => RANK[a.rarity] - RANK[b.rarity]).map((i) => i.id);
 const START = 8, STEP = 2, GROW_AT = 0.35;
 const pairKey = (a, b) => [a, b].sort().join('|');
 

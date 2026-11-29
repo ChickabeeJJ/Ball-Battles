@@ -26,13 +26,19 @@ Per beat (all optional except `say`):
 - `action`: `idle` `walk` `run` `cheer` `dance` `jump` `wave` `sad` `shocked` `point` `spin` `shrug` `sleep` `eat` `hold` `think` `clap`
 - `prop` — held: sandwich sock pizza phone trophy balloon cake icecream book money burger cookie gift box basketball umbrella rock
   coffee carrot fish banana flower key ticket hotdog guitar laptop donut apple medal shovel bread egg pencil potato leaf spoon ·
-  worn: crown partyhat tophat headphones · animal beside: dog cat pigeon duck
+  dumbbell gamepad microphone skateboard drumstick energydrink popcorn sword ·
+  worn: crown partyhat tophat headphones sunglasses · animal beside: dog cat pigeon duck
 - `others` (true/false): show the crowd in the background of `me` / `alone` / `street`; `othersAction`, `othersProp`, `otherMood`
 - `time`: `day` `sunset` `night` (carries over to later beats) · `weather`: `rain` `snow` or `null`
 - `hold`: extra seconds of silence after the line (use on the punchline)
+- `fx`: `bang` (white flash, explosion sound, the animal beside me bursts into feathers) · `petGone`: true (animal no longer shown)
+- `place` (story-level default, or per beat; carries over): `street` (default) `park` `beach` `party` (string lights, DJ booth, confetti) `shop` (striped awning; `sign`: the shop's name, e.g. "BAKERY", no logos) `school` `city` (skyscrapers, cars, billboards) `forest` `snow` (snowmen, snowfall) and indoors `bedroom` (bed, desk, laptop; `sign` = poster text) `gym` (`sign` = wall slogan) `supermarket` (shelves, checkout; `sign`). Indoors, use me/closeup/them/both/crowd shots (not town/street). Pick places that fit the story and change place when the story moves.
+- `gender`: `f` or `m` for the other person in `them`/`both` (f = long hair and lashes). Always match real characters' genders.
+- `set`: `fountain` (with shot `alone`: me facing the town fountain) · `outfit`: `kfc` (red-and-white striped shirt on `them`/`both`)
 
-Writing rules: deadpan, absurd, clean (no sexual, violent, drug or mean content; nothing about real people
-or brands). Each video is a full story of about one minute with a real ending:
+Writing rules: deadpan, absurd, built on a current meme/brainrot trend when one fits (e.g. Gary the pigeon riffs on
+the "one little pigeon... the rest got shot by KFC" song). Dark cartoon jokes are OK (Gary's KFC ending); nothing
+sexual, no slurs or insults, no real private people, nothing gory. Brand names only as the punchline of a meme. Each video is a full story of about one minute with a real ending:
 1. Setup (4-5 beats): "In this town," / everyone has X (2-3 examples) / "Except me." / my weird version.
 2. How it goes for me (5-7 beats), getting sillier.
 3. I try to change it, or find out why (6-8 beats).
