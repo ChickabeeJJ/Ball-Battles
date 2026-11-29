@@ -1,0 +1,16 @@
+{
+  "id": "001-sock",
+  "caption": "in this town everyone gets a free sandwich every morning… except me 🧦",
+  "hashtags": ["inthistown", "storytime", "animation", "funny", "relatable", "fyp"],
+  "time": "day",
+  "beats": [
+    { "say": "In this town,", "shot": "town" },
+    { "say": "everyone gets a free sandwich every morning.", "shot": "crowd", "action": "cheer", "prop": "sandwich" },
+    { "say": "Except me.", "shot": "me", "mood": "blank" },
+    { "say": "I get one sock.", "shot": "closeup", "mood": "blank", "prop": "sock" },
+    { "say": "Just one. Every single day.", "shot": "alone", "mood": "sad", "action": "sad", "others": true, "othersProp": "sandwich" },
+    { "say": "I have four hundred left socks now.", "shot": "me", "mood": "cry", "prop": "sock", "action": "hold" },
+    { "say": "Yesterday I finally got a sandwich.", "shot": "me", "mood": "happy", "prop": "sandwich", "action": "cheer", "time": "sunset" },
+    { "say": "There was a sock in it.", "shot": "closeup", "mood": "shocked", "prop": "sock", "action": "shocked", "hold": 0.6 }
+  ]
+}

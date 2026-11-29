@@ -1,0 +1,55 @@
+{
+ "id": "009-pickup",
+ "caption": "in this town everybody's mom picks them up from school\u2026 except mine \ud83d\udc36",
+ "hashtags": [
+  "inthistown",
+  "storytime",
+  "animation",
+  "funny",
+  "relatable",
+  "fyp"
+ ],
+ "time": "day",
+ "beats": [
+  {
+   "say": "In this town,",
+   "shot": "town"
+  },
+  {
+   "say": "everybody's mom picks them up from school.",
+   "shot": "crowd",
+   "action": "wave"
+  },
+  {
+   "say": "Except me.",
+   "shot": "me",
+   "mood": "blank"
+  },
+  {
+   "say": "My mom sends the dog.",
+   "shot": "me",
+   "prop": "dog",
+   "mood": "neutral"
+  },
+  {
+   "say": "The dog is late.",
+   "shot": "alone",
+   "mood": "sad",
+   "time": "sunset"
+  },
+  {
+   "say": "The dog is always late.",
+   "shot": "closeup",
+   "mood": "blank",
+   "time": "night"
+  },
+  {
+   "say": "Today he sent the duck.",
+   "shot": "me",
+   "prop": "duck",
+   "mood": "shocked",
+   "action": "shocked",
+   "hold": 0.6
+  }
+ ]
+}

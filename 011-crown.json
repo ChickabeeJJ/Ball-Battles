@@ -1,0 +1,57 @@
+{
+ "id": "011-crown",
+ "caption": "in this town everyone is royalty\u2026 except me \ud83d\udc51",
+ "hashtags": [
+  "inthistown",
+  "storytime",
+  "animation",
+  "funny",
+  "relatable",
+  "fyp"
+ ],
+ "time": "day",
+ "beats": [
+  {
+   "say": "In this town,",
+   "shot": "town"
+  },
+  {
+   "say": "everyone is a king or a queen.",
+   "shot": "crowd",
+   "action": "wave",
+   "prop": "crown",
+   "mood": "smug"
+  },
+  {
+   "say": "Except me.",
+   "shot": "me",
+   "mood": "blank"
+  },
+  {
+   "say": "I'm the guy who holds the door.",
+   "shot": "both",
+   "mood": "blank",
+   "otherMood": "smug"
+  },
+  {
+   "say": "Nobody has ever walked through it.",
+   "shot": "alone",
+   "mood": "sad",
+   "others": true,
+   "othersAction": "wave"
+  },
+  {
+   "say": "I've been holding it for six years.",
+   "shot": "closeup",
+   "mood": "blank",
+   "time": "sunset"
+  },
+  {
+   "say": "Great door though.",
+   "shot": "me",
+   "action": "shrug",
+   "mood": "smug",
+   "hold": 0.6
+  }
+ ]
+}

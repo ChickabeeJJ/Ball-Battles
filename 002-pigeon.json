@@ -1,0 +1,56 @@
+{
+ "id": "002-pigeon",
+ "caption": "in this town everyone has a dog that follows them everywhere\u2026 except me \ud83d\udc26",
+ "hashtags": [
+  "inthistown",
+  "storytime",
+  "animation",
+  "funny",
+  "relatable",
+  "fyp"
+ ],
+ "time": "day",
+ "beats": [
+  {
+   "say": "In this town,",
+   "shot": "town"
+  },
+  {
+   "say": "everyone has a dog that follows them everywhere.",
+   "shot": "crowd",
+   "action": "wave",
+   "prop": "dog"
+  },
+  {
+   "say": "Except me.",
+   "shot": "me",
+   "mood": "blank"
+  },
+  {
+   "say": "I have a pigeon.",
+   "shot": "me",
+   "mood": "neutral",
+   "prop": "pigeon"
+  },
+  {
+   "say": "He doesn't follow me.",
+   "shot": "closeup",
+   "mood": "blank"
+  },
+  {
+   "say": "I follow him.",
+   "shot": "street",
+   "action": "walk",
+   "prop": "pigeon",
+   "others": true
+  },
+  {
+   "say": "He has places to be.",
+   "shot": "me",
+   "mood": "shocked",
+   "action": "shrug",
+   "prop": "pigeon",
+   "hold": 0.6
+  }
+ ]
+}

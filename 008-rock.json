@@ -1,0 +1,51 @@
+{
+ "id": "008-rock",
+ "caption": "in this town everyone gets ice cream when it's hot\u2026 except me \ud83e\udea8",
+ "hashtags": [
+  "inthistown",
+  "storytime",
+  "animation",
+  "funny",
+  "relatable",
+  "fyp"
+ ],
+ "time": "day",
+ "beats": [
+  {
+   "say": "In this town,",
+   "shot": "town"
+  },
+  {
+   "say": "everyone gets ice cream when it's hot.",
+   "shot": "crowd",
+   "action": "cheer",
+   "prop": "icecream"
+  },
+  {
+   "say": "Except me.",
+   "shot": "me",
+   "mood": "blank"
+  },
+  {
+   "say": "I get a rock.",
+   "shot": "closeup",
+   "prop": "rock",
+   "mood": "blank"
+  },
+  {
+   "say": "The ice cream man says it's cold-ish.",
+   "shot": "them",
+   "mood": "smug",
+   "prop": "icecream",
+   "who": 4
+  },
+  {
+   "say": "He's not wrong.",
+   "shot": "me",
+   "prop": "rock",
+   "action": "think",
+   "mood": "neutral",
+   "hold": 0.6
+  }
+ ]
+}

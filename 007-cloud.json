@@ -1,0 +1,54 @@
+{
+ "id": "007-cloud",
+ "caption": "in this town it never rains\u2026 except on me \u2601\ufe0f",
+ "hashtags": [
+  "inthistown",
+  "storytime",
+  "animation",
+  "funny",
+  "relatable",
+  "fyp"
+ ],
+ "time": "day",
+ "beats": [
+  {
+   "say": "In this town,",
+   "shot": "town"
+  },
+  {
+   "say": "it never rains.",
+   "shot": "crowd",
+   "action": "cheer",
+   "prop": "icecream"
+  },
+  {
+   "say": "Except on me.",
+   "shot": "me",
+   "mood": "blank",
+   "weather": "rain"
+  },
+  {
+   "say": "I have my own little cloud.",
+   "shot": "me",
+   "prop": "umbrella",
+   "mood": "sad",
+   "weather": "rain"
+  },
+  {
+   "say": "It follows me to school.",
+   "shot": "street",
+   "action": "walk",
+   "prop": "umbrella",
+   "weather": "rain"
+  },
+  {
+   "say": "It even came on vacation.",
+   "shot": "me",
+   "mood": "cry",
+   "prop": "umbrella",
+   "weather": "rain",
+   "time": "sunset",
+   "hold": 0.6
+  }
+ ]
+}
