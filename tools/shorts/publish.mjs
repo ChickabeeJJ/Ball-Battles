@@ -141,7 +141,7 @@ export async function zernio(file, md, platforms) {
 }
 
 export async function publish(spec, file) {
-  const md = Object.assign(metadata(spec), { key: 'ballbattles-' + spec.slotKey });
+  const md = Object.assign(metadata(spec), { key: 'ballbattles-' + spec.slotKey + '-' + spec.ids.join('-') });
   const route = {
     youtube: env.YT_REFRESH_TOKEN ? 'direct' : env.ZERNIO_API_KEY ? 'zernio' : env.UPLOADPOST_API_KEY ? 'uploadpost' : 'off',
     tiktok: env.TIKTOK_REFRESH_TOKEN ? 'direct' : env.ZERNIO_API_KEY ? 'zernio' : env.UPLOADPOST_API_KEY ? 'uploadpost' : 'off',
