@@ -1,0 +1,94 @@
+name: Shorts (YouTube + TikTok)
+
+# Renders one new Ball Battles fight as a 9:16 Short and posts it, three times a day.
+# Times are UTC: 13:07 (9am US East / 9pm Singapore), 19:07 (3pm US East), 00:37 (7:37pm US East).
+# Delete one line below for 2 a day. Setup: docs/SHORTS.md
+on:
+  schedule:
+    - cron: '7 13 * * *'
+    - cron: '7 19 * * *'
+    - cron: '37 0 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Render only, do not post'
+        type: boolean
+        default: true
+      slot:
+        description: 'Optional slot key (any text) to re-make a specific video; blank = date + hour'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shorts
+  cancel-in-progress: false
+
+jobs:
+  short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Playwright + Chromium + ffmpeg
+        run: |
+          npm install --no-audit --no-fund --no-save playwright@1.56.1
+          npx playwright install --with-deps chromium
+          which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+
+      - name: Render and publish
+        env:
+          # one video per schedule line per day; re-runs of a failed job make the identical video
+          SLOT: ${{ inputs.slot }}
+          SCHEDULE: ${{ github.event.schedule }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          # TikTok is off until the 'In this town' story videos are ready (YouTube gets the ball battles)
+          PUBLISH_TIKTOK: 'off'
+          GAME_URL: ${{ vars.GAME_URL }}
+          YT_PRIVACY: ${{ vars.YT_PRIVACY }}
+          TIKTOK_PRIVACY: ${{ vars.TIKTOK_PRIVACY }}
+          # Zernio (free for 2 accounts): the route in use
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+          # Route A: Upload-Post (already audited, posts are public immediately)
+          UPLOADPOST_API_KEY: ${{ secrets.UPLOADPOST_API_KEY }}
+          UPLOADPOST_USER: ${{ secrets.UPLOADPOST_USER }}
+          # Route B: your own API apps (private until each app passes the platform audit)
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+        run: |
+          if [ -z "$SLOT" ]; then
+            if [ -n "$SCHEDULE" ]; then export SLOT="$(date -u +%F)#$SCHEDULE"; fi
+          fi
+          node tools/shorts/run.mjs
+
+      - name: Save rotated TikTok refresh token
+        if: always() && hashFiles('shorts-out/tiktok_refresh_token.txt') != ''
+        env:
+          GH_TOKEN: ${{ secrets.SECRETS_PAT }}
+        run: |
+          if [ -n "$GH_TOKEN" ]; then
+            gh secret set TIKTOK_REFRESH_TOKEN --repo "$GITHUB_REPOSITORY" < shorts-out/tiktok_refresh_token.txt
+          else
+            echo "::warning::TikTok issued a new refresh token but SECRETS_PAT is not set; update TIKTOK_REFRESH_TOKEN by hand within a year."
+          fi
+          rm -f shorts-out/tiktok_refresh_token.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: short-${{ github.run_id }}
+          path: |
+            shorts-out/short.mp4
+            shorts-out/spec.json
+            shorts-out/result.json
+          retention-days: 14
