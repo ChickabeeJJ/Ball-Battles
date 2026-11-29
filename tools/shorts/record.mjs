@@ -65,97 +65,90 @@ await page.evaluate(([setup, st]) => { BBCapture.configure(setup, st); BB.audio.
 await page.evaluate((seed) => { BBCapture.start(seed); BB.app.impact = null; BBCapture.hideBanner(); }, spec.seed);
 
 // Compositor living in the page: draws the 9:16 frame around the game's own arena canvas.
-await page.evaluate(({ W, H, spec, FPS, HOOK }) => {
+// Light, clean layout: cream background, coloured outlined title right above a white arena,
+// live HP + weapon stats underneath (the same stat lines the game shows under its arena).
+await page.evaluate(({ W, H, spec }) => {
   const C = document.createElement('canvas'); C.width = W; C.height = H;
   const g = C.getContext('2d');
-  const A = 1000, AX = (W - A) / 2, AY = 560; // arena box (top ~180px and bottom ~300px are covered by app UI)
-  const DY = 90;
+  const A = 1000, AX = (W - A) / 2, AY = 470; // arena box; top ~200px and bottom ~300px are app UI
   const sim = () => BB.app.sim;
-  const font = (px, fam = 'Anton') => `${px}px "${fam}", Impact, sans-serif`;
-  const teamCol = (t) => BB.TEAMS[t] ? BB.TEAMS[t].fill : '#fff';
+  const INK = '#1d1d22';
+  const font = (px) => `${px}px "Anton", Impact, sans-serif`;
   const ease = (k) => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 3);
-  function text(s, x, y, px, col, opts = {}) {
-    g.save(); g.font = font(px, opts.fam); g.textAlign = opts.align || 'center'; g.textBaseline = 'middle';
-    let fit = px; while (g.measureText(s).width > (opts.max || W - 80) && fit > 20) { fit -= 2; g.font = font(fit, opts.fam); }
-    if (opts.scale && opts.scale !== 1) { g.translate(x, y); g.scale(opts.scale, opts.scale); x = 0; y = 0; }
-    g.lineJoin = 'round'; g.lineWidth = Math.max(6, fit * 0.14); g.strokeStyle = '#0b0b10'; g.strokeText(s, x, y + fit * 0.06);
-    g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); g.restore();
+  const col = (b) => BB.itemColor(b.def.id);
+  function text(s, x, y, px, fill, o = {}) {
+    g.save(); g.font = font(px); g.textAlign = o.align || 'center'; g.textBaseline = 'middle';
+    let fit = px; while (g.measureText(s).width > (o.max || W - 80) && fit > 18) { fit -= 2; g.font = font(fit); }
+    if (o.scale && o.scale !== 1) { g.translate(x, y); g.scale(o.scale, o.scale); x = 0; y = 0; }
+    g.lineJoin = 'round'; g.strokeStyle = INK; g.lineWidth = Math.max(5, fit * 0.16);
+    g.strokeText(s, x, y + fit * 0.05); g.strokeText(s, x, y); g.fillStyle = fill; g.fillText(s, x, y);
+    const w = g.measureText(s).width; g.restore(); return w * (o.scale || 1);
   }
-  function bg(t) {
-    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#191428'); gr.addColorStop(1, '#0c0b14');
+  const width = (s, px) => { g.font = font(px); return g.measureText(s).width; };
+  function bg() {
+    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#fbf3e6'); gr.addColorStop(1, '#efe2cc');
     g.fillStyle = gr; g.fillRect(0, 0, W, H);
-    // slow diagonal stripes for motion
-    g.save(); g.globalAlpha = 0.05; g.fillStyle = '#fff';
-    const off = (t * 40) % 120;
-    for (let x = -H; x < W + H; x += 120) { g.beginPath(); g.moveTo(x + off, 0); g.lineTo(x + off + 50, 0); g.lineTo(x + off + 50 - H, H); g.lineTo(x + off - H, H); g.fill(); }
-    g.restore();
   }
+  // "WHO WINS?" + [icon] NAME  VS  NAME [icon], sized to fit one line
   function header(t) {
-    const k = ease(t / 0.35), s = 1 + (1 - k) * 0.6;
-    text(spec.hook, W / 2, 130 + DY, 112, '#ffd23f', { scale: s });
-    // names, coloured by their team
-    const s0 = sim();
-    const mains = s0.balls.filter((b) => b.main);
-    const teams = [...new Set(mains.map((b) => b.team))];
-    if (teams.length === 2) {
-      const L = mains.filter((b) => b.team === teams[0]).map((b) => b.def.name.toUpperCase()).join(' + ');
-      const R = mains.filter((b) => b.team === teams[1]).map((b) => b.def.name.toUpperCase()).join(' + ');
-      const k2 = ease((t - 0.15) / 0.35);
-      const small = mains.length > 2 ? 52 : 76, duel = mains.length === 2;
-      const c0 = duel ? BB.itemColor(mains[0].def.id) : teamCol(teams[0]), c1 = duel ? BB.itemColor(mains[1].def.id) : teamCol(teams[1]);
-      text(L, W / 2, 255 + DY - (1 - k2) * 40, small, c0, { max: W - 60 });
-      text('VS', W / 2, 255 + DY + small * 0.95, small * 0.7, '#ffffff');
-      text(R, W / 2, 255 + DY + small * 1.9 + (1 - k2) * 40, small, c1, { max: W - 60 });
-    } else {
-      mains.forEach((b, i) => text(b.def.name.toUpperCase(), W / 2 + (i % 2 ? 1 : -1) * W / 4, 250 + DY + Math.floor(i / 2) * 78, 64, BB.itemColor(b.def.id), { max: W / 2 - 40 }));
-    }
+    const k = ease(t / 0.3);
+    text(spec.hook, W / 2, 255, 92, '#e8103a', { scale: 1 + (1 - k) * 0.5 });
+    const [a, b] = sim().balls.filter((x) => x.main);
+    const A1 = a.def.name.toUpperCase(), B1 = b.def.name.toUpperCase();
+    let px = 84, ic = 76, gap = 22, vs = 'VS';
+    const total = (p) => width(A1, p) + width(B1, p) + width(vs, p * 0.75) + 2 * (p * 0.9) + 4 * gap;
+    while (total(px) > W - 70 && px > 40) px -= 2;
+    ic = px * 0.9;
+    const k2 = ease((t - 0.12) / 0.3), y = 372;
+    let x = (W - total(px)) / 2;
+    BB.drawIcon(g, a.def.id, x + ic / 2, y, ic * k2); x += ic + gap;
+    text(A1, x, y, px, col(a), { align: 'left' }); x += width(A1, px) + gap;
+    text(vs, x + width(vs, px * 0.75) / 2, y + 4, px * 0.75, '#ffffff'); x += width(vs, px * 0.75) + gap;
+    text(B1, x, y, px, col(b), { align: 'left' }); x += width(B1, px) + gap;
+    BB.drawIcon(g, b.def.id, x + ic / 2, y, ic * k2);
   }
   function arena() {
-    g.save(); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 40; g.fillStyle = '#0d0d12';
-    g.fillRect(AX - 8, AY - 8, A + 16, A + 16); g.restore();
+    g.fillStyle = INK; g.fillRect(AX - 7, AY - 7, A + 14, A + 14);
     g.drawImage(document.getElementById('arena'), AX, AY, A, A);
     const fsC = document.querySelector('.kami-fs'); if (fsC) g.drawImage(fsC, AX, AY, A, A);
   }
-  function bars() {
-    const mains = sim().balls.filter((b) => b.main);
-    const cols = mains.length > 2 ? 2 : mains.length, bw = (W - 120 - (cols - 1) * 40) / cols, bh = 46;
+  // under the arena: HP bar + the ball's live stat line, left ball left, right ball right
+  function stats() {
+    const s0 = sim(), mains = s0.balls.filter((b) => b.main);
     mains.forEach((b, i) => {
-      const cx = 60 + (i % cols) * (bw + 40), cy = AY + A + 50 + Math.floor(i / cols) * 92;
+      const left = i === 0, bw = 430, x0 = left ? AX : AX + A - bw, y0 = AY + A + 28;
       const k = Math.max(0, b.hp / b.maxHp);
-      BB.drawIcon(g, b.def.id, cx + 30, cy + bh / 2, 64);
-      const x0 = cx + 72, w0 = bw - 72;
-      g.fillStyle = '#26232f'; g.fillRect(x0, cy, w0, bh);
-      g.fillStyle = b.alive ? BB.itemColor(b.def.id) : '#555'; g.fillRect(x0, cy, w0 * k, bh);
-      g.strokeStyle = '#0b0b10'; g.lineWidth = 5; g.strokeRect(x0, cy, w0, bh);
-      text(b.alive ? String(Math.ceil(b.hp)) : 'K.O.', x0 + w0 / 2, cy + bh / 2 + 2, 36, '#fff');
+      g.fillStyle = INK; g.fillRect(x0 - 4, y0 - 4, bw + 8, 50);
+      g.fillStyle = '#fff'; g.fillRect(x0, y0, bw, 42);
+      g.fillStyle = b.alive ? col(b) : '#aaa'; g.fillRect(left ? x0 : x0 + bw * (1 - k), y0, bw * k, 42);
+      text(b.alive ? String(Math.ceil(b.hp)) : 'K.O.', x0 + bw / 2, y0 + 22, 34, '#ffffff');
+      const line = (s0.stats(b)[0] || '').toUpperCase();
+      if (line) text(line, left ? x0 : x0 + bw, y0 + 88, 44, col(b), { align: left ? 'left' : 'right', max: bw + 40 });
     });
   }
   function winnerCard(t) {
     const k = ease(t / 0.3);
-    g.save(); g.globalAlpha = 0.72 * k; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.restore();
-    text('WINNER', W / 2, 650 + DY, 120, '#ffd23f', { scale: 1 + (1 - k) * 0.8 });
-    const s0 = sim(), w = s0.over ? s0.over.winner : -1;
-    const winners = s0.balls.filter((b) => b.main && b.team === w);
-    winners.forEach((b, i) => BB.drawIcon(g, b.def.id, W / 2 + (i - (winners.length - 1) / 2) * 260, 930 + DY, 240 * k));
-    text(spec.winnerName.toUpperCase(), W / 2, 1190 + DY, 108, winners.length === 1 ? BB.itemColor(winners[0].def.id) : teamCol(w), { scale: 1 + (1 - k) * 0.5 });
-    if (t > 0.8) text('DID YOU CALL IT?', W / 2, 1340 + DY, 64, '#ffffff');
-    if (t > 1.3) text('PLAY FREE: BALLVSBALL.VERCEL.APP', W / 2, 1450 + DY, 50, '#9be7ff');
+    g.save(); g.globalAlpha = 0.82 * k; g.fillStyle = '#fbf3e6'; g.fillRect(AX, AY, A, A); g.restore();
+    const s0 = sim(), w = s0.over ? s0.over.winner : -1, win = s0.balls.find((b) => b.main && b.team === w);
+    const cy = AY + A / 2;
+    text('WINNER', W / 2, cy - 330, 120, '#ffd23f', { scale: 1 + (1 - k) * 0.6 });
+    if (win) BB.drawIcon(g, win.def.id, W / 2, cy - 90, 260 * k);
+    text(spec.winnerName.toUpperCase(), W / 2, cy + 140, 110, win ? col(win) : '#fff', { scale: 1 + (1 - k) * 0.4 });
+    if (t > 0.7) text('DID YOU CALL IT?', W / 2, cy + 270, 62, '#ffffff');
+    if (t > 1.2) text('PLAY FREE: BALLVSBALL.VERCEL.APP', W / 2, cy + 370, 46, '#9be7ff');
   }
-  function stamp(label, t, dur = 0.7) {
+  function stamp(label, t, dur) {
     if (t < 0 || t > dur) return;
     const k = ease(t / 0.15); g.save(); g.globalAlpha = t > dur - 0.2 ? (dur - t) / 0.2 : 1;
-    text(label, W / 2, AY + A / 2, 190, '#ffffff', { scale: 2 - k }); g.restore();
+    text(label, W / 2, AY + A / 2, 180, '#ffffff', { scale: 2 - k }); g.restore();
   }
   window.__compose = (phase, t) => {
-    bg(t);
-    header(phase === 'hook' ? t : 1);
-    arena(); bars();
-    if (phase === 'hook') stamp('READY?', t - 0.4, 1.0);
+    bg(); header(phase === 'hook' ? t : 1); arena(); stats();
     if (phase === 'fight') stamp('FIGHT!', t, 0.7);
     if (phase === 'outro') winnerCard(t);
-    return C.toDataURL('image/jpeg', 0.9);
+    return C.toDataURL('image/jpeg', 0.92);
   };
-}, { W, H, spec, FPS, HOOK });
+}, { W, H, spec });
 
 let frame = 0;
 async function shoot(phase, t, step) {
@@ -202,15 +195,37 @@ const sfx = path.join(tmp, 'sfx.wav');
 fs.writeFileSync(sfx, Buffer.from(wavB64, 'base64'));
 await browser.close(); server.close();
 
-// Music bed: alternate the owner's two tracks by slot, start somewhere lively, duck under the SFX.
+// Narrator (optional): "<A> versus <B>... who wins?" spoken by Piper, an open-source offline TTS.
+// The workflow installs it and sets PIPER_MODEL; without it the video simply has no voice-over.
+let narr = null, narrDur = 0;
+if (process.env.PIPER_MODEL) {
+  try {
+    narr = path.join(tmp, 'narr.wav');
+    const line = `${spec.names[0]} versus ${spec.names[1]}... who wins?`;
+    execFileSync(process.env.PIPER_BIN || 'piper', ['--model', process.env.PIPER_MODEL, '--output_file', narr, '--length_scale', process.env.PIPER_SPEED || '0.92'], { input: line, stdio: ['pipe', 'ignore', 'inherit'] });
+    narrDur = parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', narr]).toString());
+    console.error(`narrator: "${line}" (${narrDur.toFixed(2)}s)`);
+  } catch (e) { console.error('narrator failed, continuing without voice-over:', e.message); narr = null; }
+}
+
+// Music bed: alternate the owner's two tracks, ducked under the narrator, faded out at the end.
 const tracks = ['music/arcade-groove.mp3', 'music/arcade-groove-2.mp3'].map((p) => path.join(ROOT, p)).filter((p) => fs.existsSync(p));
 const music = tracks[spec.seed % tracks.length];
 const args = ['-v', 'error', '-y', '-framerate', String(FPS), '-i', path.join(tmp, '%05d.jpg'), '-i', sfx];
-let fc = '[1:a]volume=1.6,aresample=48000[s]';
+const mix = ['[s]'], parts = ['[1:a]volume=1.5,aresample=48000[s]'];
+let idx = 2;
 if (music) {
   args.push('-stream_loop', '-1', '-i', music);
-  fc = `[1:a]volume=1.6,aresample=48000[s];[2:a]volume=0.32,afade=t=out:st=${(total - 1).toFixed(2)}:d=1,aresample=48000[m];[s][m]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95,loudnorm=I=-14:TP=-1.5:LRA=11[a]`;
-} else fc += ';[s]loudnorm=I=-14:TP=-1.5:LRA=11[a]';
+  const duckEnd = narr ? (narrDur + 0.5).toFixed(2) : '0';
+  parts.push(`[${idx}:a]aresample=48000,volume='if(lt(t,${duckEnd}),0.10,0.30)':eval=frame,afade=t=out:st=${(total - 1).toFixed(2)}:d=1[m]`);
+  mix.push('[m]'); idx++;
+}
+if (narr) {
+  args.push('-i', narr);
+  parts.push(`[${idx}:a]aresample=48000,highpass=f=80,acompressor=threshold=0.2:ratio=3:attack=5:release=80,volume=2.2,adelay=200[n]`);
+  mix.push('[n]'); idx++;
+}
+const fc = parts.join(';') + `;${mix.join('')}amix=inputs=${mix.length}:duration=first:normalize=0,alimiter=limit=0.95,loudnorm=I=-14:TP=-1.5:LRA=11[a]`;
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
 execFileSync('ffmpeg', [...args, '-filter_complex', fc, '-map', '0:v', '-map', '[a]', '-t', total.toFixed(3),
   '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', String(FPS), '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', outFile]);

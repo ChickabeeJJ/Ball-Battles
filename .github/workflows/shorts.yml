@@ -42,6 +42,20 @@ jobs:
           npx playwright install --with-deps chromium
           which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install narrator voice (Piper, open-source offline TTS)
+        run: |
+          pip install --quiet piper-tts==1.2.0
+          mkdir -p voices
+          V=https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US/ryan/high
+          curl -sSfL -o voices/voice.onnx "$V/en_US-ryan-high.onnx"
+          curl -sSfL -o voices/voice.onnx.json "$V/en_US-ryan-high.onnx.json"
+          echo "Testing the voice." | piper --model voices/voice.onnx --output_file voices/test.wav
+          ls -la voices
+
       - name: Render and publish
         env:
           # one video per schedule line per day; re-runs of a failed job make the identical video
@@ -51,6 +65,7 @@ jobs:
           # TikTok is off until the 'In this town' story videos are ready (YouTube gets the ball battles)
           PUBLISH_TIKTOK: 'off'
           GAME_URL: ${{ vars.GAME_URL }}
+          PIPER_MODEL: voices/voice.onnx
           YT_PRIVACY: ${{ vars.YT_PRIVACY }}
           TIKTOK_PRIVACY: ${{ vars.TIKTOK_PRIVACY }}
           # Zernio (free for 2 accounts): the route in use

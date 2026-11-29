@@ -8,7 +8,7 @@ const BB = globalThis.BB;
 
 // Must match the settings record.mjs gives the page, so headless and browser fights are identical.
 const SETTINGS = { sound: 0.8, dark: false, hitlag: true, parrylag: true, reverseB: false, vibrate: false, dmgNumbers: true, impact: false, callouts: true, kamiCine: true, finisher: true, speed: 1 };
-const MIN_T = 12, MAX_T = 38; // sim seconds; the Short adds ~1.5s hook + ~3s winner reveal
+const MIN_T = 12, MAX_T = 27; // sim seconds; hit-pauses stretch this ~25% on video, + ~1.4s hook + ~3.4s winner card
 
 function rng(str) { // small string-seeded PRNG (mulberry32 over an FNV hash)
   let h = 2166136261;
@@ -21,33 +21,21 @@ function pickN(r, arr, n) { const a = arr.slice(), out = []; while (out.length <
 const ITEMS = BB.ITEMS;
 const byRarity = (rs) => ITEMS.filter((i) => rs.includes(i.rarity));
 const NAME = (id) => BB.ITEMS.find((i) => i.id === id).name;
-const MAPS_FUN = ['classic', 'classic', 'pillars', 'bouncy', 'saws', 'shrink', 'meteor', 'potato', 'large'];
 
-// Formats rotate by weight. Each returns { mode, ids, hook, title } (map + seed are added after).
+// 1v1 only, on the default (Classic) map. Formats rotate by weight; every hook is "WHO WINS?"
+// so it matches the narrator's line ("<A> versus <B>... who wins?").
 const FORMATS = [
-  { w: 45, make(r) { // straight duel
-    const [a, b] = pickN(r, ITEMS, 2);
+  { w: 70, make(r) { // straight duel
+    const [a, b] = pickN(r, ITEMS.filter((i) => i.id !== 'kami'), 2);
     return { mode: '1v1', ids: [a.id, b.id], hook: 'WHO WINS?', title: `${a.name} vs ${b.name}` };
   } },
-  { w: 15, make(r) { // underdog
+  { w: 20, make(r) { // underdog: Common vs Legendary
     const a = pickOne(r, byRarity(['common'])), b = pickOne(r, byRarity(['legendary']));
-    return { mode: '1v1', ids: r() < 0.5 ? [a.id, b.id] : [b.id, a.id], hook: 'CAN THE UNDERDOG WIN?', title: `${a.name} (Common) vs ${b.name} (Legendary)` };
+    return { mode: '1v1', ids: r() < 0.5 ? [a.id, b.id] : [b.id, a.id], hook: 'WHO WINS?', title: `${a.name} (Common) vs ${b.name} (Legendary)` };
   } },
-  { w: 15, make(r) {
-    const s = pickN(r, ITEMS, 4);
-    return { mode: 'ffa', ids: s.map((i) => i.id), hook: '4-WAY FREE FOR ALL', title: `${s.map((i) => i.name).join(' vs ')}` };
-  } },
-  { w: 10, make(r) {
-    const s = pickN(r, ITEMS, 4);
-    return { mode: '2v2', ids: s.map((i) => i.id), hook: '2 vs 2 TEAM BATTLE', title: `${s[0].name} + ${s[1].name} vs ${s[2].name} + ${s[3].name}` };
-  } },
-  { w: 8, make(r) {
-    const s = pickN(r, ITEMS, 6);
-    return { mode: '3v3', ids: s.map((i) => i.id), hook: '3 vs 3 SQUAD CHAOS', title: `Team ${s.slice(0, 3).map((i) => i.name).join('/')} vs Team ${s.slice(3).map((i) => i.name).join('/')}` };
-  } },
-  { w: 7, make(r) { // boss fight: Kami (1 HP god ball)
+  { w: 10, make(r) { // boss fight: Kami, the 1 HP god ball
     const b = pickOne(r, byRarity(['legendary']));
-    return { mode: '1v1', ids: ['kami', b.id], hook: '1 HP GOD vs ' + b.name.toUpperCase(), title: `Kami (1 HP god) vs ${b.name}` };
+    return { mode: '1v1', ids: ['kami', b.id], hook: 'WHO WINS?', title: `Kami (1 HP god) vs ${b.name}` };
   } },
 ];
 
@@ -74,7 +62,7 @@ function pick(slotKey) {
     let x = r() * total, fmt = FORMATS[0];
     for (const f of FORMATS) { if ((x -= f.w) < 0) { fmt = f; break; } }
     const m = fmt.make(r);
-    const map = m.mode === '1v1' && m.ids.includes('kami') ? 'classic' : pickOne(r, MAPS_FUN);
+    const map = 'classic';
     const found = [];
     for (let seed = 1 + Math.floor(r() * 5000), n = 0; n < 160 && found.length < 6; seed++, n++) {
       const res = simulate(m.mode, map, m.ids, seed);
@@ -83,7 +71,7 @@ function pick(slotKey) {
     if (!found.length) continue; // matchup never lands in the window (e.g. one-sided stomps): re-roll
     found.sort((a, b) => a.hpLeft - b.hpLeft); // closest finish = most drama
     const best = found[0];
-    const winnerName = best.winnerIds.length === 1 || m.mode === 'ffa' ? NAME(best.winnerIds[0]) : BB.TEAMS[best.winner].name + ' Team';
+    const winnerName = NAME(best.winnerIds[0]);
     return Object.assign(m, { slotKey, map, mapName: BB.MAP[map].name, seed: best.seed, simT: +best.t.toFixed(2), winner: best.winner, winnerName, hpLeft: +best.hpLeft.toFixed(3), names: m.ids.map(NAME) });
   }
   throw new Error('no playable matchup found for ' + slotKey);
