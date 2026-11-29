@@ -61,7 +61,7 @@ await page.evaluate(() => document.fonts.ready);
 
 const slots = spec.ids.map((id) => ({ id, hp: 100, scale: 1, ov: { damage: 0, spin: 0, speed: 0 } }));
 while (slots.length < 6) slots.push(slots[slots.length - 1]);
-await page.evaluate(([setup, st]) => { BBCapture.configure(setup, st); BB.audio.unlock(); }, [{ mode: spec.mode, map: spec.map, control: false, slots }, SETTINGS]);
+await page.evaluate(([setup, st]) => { BBCapture.configure(setup, st); BB.audio.unlock(); }, [{ mode: spec.mode, map: spec.map, control: false, slots }, Object.assign({}, SETTINGS, { speed: spec.speed || 1 })]);
 await page.evaluate((seed) => { BBCapture.start(seed); BB.app.impact = null; BBCapture.hideBanner(); }, spec.seed);
 
 // Compositor living in the page: draws the 9:16 frame around the game's own arena canvas.
@@ -106,6 +106,8 @@ await page.evaluate(({ W, H, spec }) => {
     text(vs, x + width(vs, px * 0.75) / 2, y + 4, px * 0.75, '#ffffff'); x += width(vs, px * 0.75) + gap;
     text(B1, x, y, px, col(b), { align: 'left' }); x += width(B1, px) + gap;
     BB.drawIcon(g, b.def.id, x + ic / 2, y, ic * k2);
+    // long fights play sped up, and say so (same as the game's own 1.5x / 2x button)
+    if (spec.speed > 1) g.globalAlpha = k2, text(`${spec.speed}x SPEED`, W / 2, 438, 30, '#8a7a62'), g.globalAlpha = 1;
   }
   function arena() {
     g.fillStyle = INK; g.fillRect(AX - 7, AY - 7, A + 14, A + 14);

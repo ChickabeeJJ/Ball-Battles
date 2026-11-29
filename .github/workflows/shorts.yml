@@ -1,13 +1,11 @@
 name: Shorts (YouTube + TikTok)
 
-# Renders one new Ball Battles fight as a 9:16 Short and posts it, three times a day.
-# Times are UTC: 13:07 (9am US East / 9pm Singapore), 19:07 (3pm US East), 00:37 (7:37pm US East).
-# Delete one line below for 2 a day. Setup: docs/SHORTS.md
+# Renders one new Ball Battles 1v1 as a 9:16 Short and posts it every 6 hours
+# (UTC 01:07, 07:07, 13:07, 19:07). Which balls fight follows the progression in tools/shorts/pick.cjs;
+# its saved state lives on the 'shorts-state' branch. Setup: docs/SHORTS.md
 on:
   schedule:
-    - cron: '7 13 * * *'
-    - cron: '7 19 * * *'
-    - cron: '37 0 * * *'
+    - cron: '7 1,7,13,19 * * *'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -19,7 +17,7 @@ on:
         required: false
 
 permissions:
-  contents: read
+  contents: write # only to save the progression state on the 'shorts-state' branch
 
 concurrency:
   group: shorts
@@ -56,6 +54,15 @@ jobs:
           echo "Testing the voice." | piper --model voices/voice.onnx --output_file voices/test.wav
           ls -la voices
 
+      - name: Load ball progression state
+        run: |
+          mkdir -p shorts-out
+          if git fetch --depth 1 origin shorts-state 2>/dev/null; then
+            git show FETCH_HEAD:state.json > shorts-out/state.json && cat shorts-out/state.json | head -5
+          else
+            echo "No saved state yet: starting with the first 8 balls."
+          fi
+
       - name: Render and publish
         env:
           # one video per schedule line per day; re-runs of a failed job make the identical video
@@ -82,9 +89,23 @@ jobs:
           TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
         run: |
           if [ -z "$SLOT" ]; then
-            if [ -n "$SCHEDULE" ]; then export SLOT="$(date -u +%F)#$SCHEDULE"; fi
+            if [ -n "$SCHEDULE" ]; then export SLOT="$(date -u +%F)#$(date -u +%H)"; fi
           fi
           node tools/shorts/run.mjs
+
+      - name: Save ball progression state
+        if: success() && hashFiles('shorts-out/state-next.json') != ''
+        run: |
+          D=$(mktemp -d)
+          cp shorts-out/state-next.json "$D/state.json"
+          cd "$D"
+          git init -q -b shorts-state
+          git config user.name "shorts-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state.json
+          git commit -qm "Shorts progression: $(jq -r '.last.title' state.json)"
+          git push -q -f "https://x-access-token:${{ github.token }}@${GITHUB_SERVER_URL#https://}/$GITHUB_REPOSITORY" HEAD:shorts-state
+          echo "Saved: pool $(jq .pool state.json), $(jq '.done|length' state.json) pairs done"
 
       - name: Save rotated TikTok refresh token
         if: always() && hashFiles('shorts-out/tiktok_refresh_token.txt') != ''
