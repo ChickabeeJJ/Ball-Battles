@@ -46,7 +46,7 @@ let ENGINE = process.env.ELEVENLABS_API_KEY ? 'eleven' : process.env.KOKORO_MODE
 async function sentenceClip(sen, raw) {
   if (ENGINE === 'eleven') { await eleven(sen, raw + '.mp3'); return raw + '.mp3'; }
   execFileSync('python3', [path.join(ROOT, 'tools/story/kokoro_tts.py'), process.env.STORY_KOKORO_VOICE || 'am_adam', process.env.STORY_KOKORO_SPEED || '1.05', raw + '.wav'],
-    { input: sen.replace(/\.+$/, '!'), stdio: ['pipe', 'ignore', 'inherit'] });
+    { input: sen.split(/\s+/).length <= 5 ? sen.replace(/\.+$/, '!') : sen, stdio: ['pipe', 'ignore', 'inherit'] });
   return raw + '.wav';
 }
 let beats = [], t = LEAD;
@@ -60,7 +60,11 @@ async function narrate() {
       const sentences = b.say.match(/[^.!?]+[.!?]*/g).map((x) => x.trim()).filter(Boolean), parts = [];
       for (const [j, sen] of sentences.entries()) {
         const src = await sentenceClip(sen, path.join(tmp, `b${i}_${j}_raw`)), clean = path.join(tmp, `b${i}_${j}.wav`);
-        execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', src, '-af', `aresample=${SR},rubberband=pitch=${VOICE_PITCH}:pitchq=quality,silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse`, '-ac', '1', clean]);
+        // CapCut-style pitch-up: resample (formants move up too, like sped-up audio), then stretch back to the
+        // original speed with atempo (clean on speech, unlike the raspier phase-vocoder pitch shift).
+        // Each sentence gets a slightly different pitch and pace so the read never goes flat.
+        const vary = 1 + 0.035 * Math.sin(i * 2.3 + j * 1.7), pf = +VOICE_PITCH * vary, pace = ENGINE === 'kokoro' ? 1 + 0.05 * Math.sin(i * 1.3 + j * 2.9) : 1;
+        execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', src, '-af', `aresample=${SR},asetrate=${Math.round(SR * pf)},aresample=${SR},atempo=${(pace / pf).toFixed(4)},silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse`, '-ac', '1', clean]);
         parts.push(clean);
       }
       const SENT_GAP = +(process.env.STORY_SENTENCE_GAP || 0.32);
