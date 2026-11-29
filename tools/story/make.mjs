@@ -4,7 +4,7 @@
 // Env: PIPER_MODEL (voice; without it the video has no voice), STORY_MUSIC (music bed; default
 // music/story-bed.mp3, falling back to a small original loop rendered in the page).
 import { chromium } from 'playwright';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -35,8 +35,11 @@ story.beats.forEach((b, i) => {
     const parts = sentences.map((sen, j) => {
       const raw = path.join(tmp, `b${i}_${j}_raw.wav`), clean = path.join(tmp, `b${i}_${j}.wav`);
       const hype = sen.replace(/\.+$/, '!').replace(/,$/, '!');
-      execFileSync('python3', [path.join(ROOT, 'tools/story/kokoro_tts.py'), process.env.STORY_KOKORO_VOICE || 'am_adam', process.env.STORY_KOKORO_SPEED || '1.0', raw], { input: hype, stdio: ['pipe', 'ignore', 'inherit'] });
-      execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-af', `aresample=${SR},silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse`, clean]);
+      execFileSync('python3', [path.join(ROOT, 'tools/story/kokoro_tts.py'), process.env.STORY_KOKORO_VOICE || 'am_adam:0.7+am_puck:0.3', process.env.STORY_KOKORO_SPEED || '1.1', raw], { input: hype, stdio: ['pipe', 'ignore', 'inherit'] });
+      // a little higher and younger (formants move with the pitch), and each sentence pitched slightly
+      // differently so the read isn't flat
+      const pitch = (+(process.env.STORY_KOKORO_PITCH || 1.08) * (1 + 0.035 * Math.sin(i * 2.3 + j * 1.7))).toFixed(3);
+      execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-af', `aresample=${SR},rubberband=pitch=${pitch}:pitchq=quality,silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse`, clean]);
       return clean;
     });
     const SENT_GAP = +(process.env.STORY_SENTENCE_GAP || 0.32);
@@ -125,18 +128,23 @@ if (!music && BED === 'loop') {
 await browser.close(); server.close();
 
 // ---------------------------------------------------------------- mix + encode
-const args = ['-v', 'error', '-y', '-framerate', String(FPS), '-i', path.join(tmp, '%05d.jpg')];
-const parts = [], voice = [];
-let idx = 1;
-if (music) { args.push('-stream_loop', '-1', '-i', music); parts.push(`[1:a]aresample=${SR},volume=${process.env.STORY_MUSIC_VOL || 0.35},afade=t=out:st=${(TOTAL - 1).toFixed(2)}:d=1[m]`); idx = 2; }
-for (const b of beats) if (b.file) { args.push('-i', b.file); parts.push(`[${idx}:a]aresample=${SR},adelay=${Math.round(b.start * 1000)}[v${idx}]`); voice.push(`[v${idx}]`); idx++; }
-const master = 'alimiter=limit=0.95,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000';
+// audio-only mix (inputs: [music], voice clips), then a measured fixed gain, then mux with the frames
+const ain = [], parts = [], voice = [];
+let idx = 0, mIdx = -1;
+if (music) { ain.push('-stream_loop', '-1', '-i', music); mIdx = idx++; parts.push(`[${mIdx}:a]aresample=${SR},volume=${process.env.STORY_MUSIC_VOL || 0.35},afade=t=in:d=1.2,afade=t=out:st=${(TOTAL - 1).toFixed(2)}:d=1[m]`); }
+for (const b of beats) if (b.file) { ain.push('-i', b.file); parts.push(`[${idx}:a]aresample=${SR},adelay=${Math.round(b.start * 1000)}[v${idx}]`); voice.push(`[v${idx}]`); idx++; }
 let fc;
-if (!voice.length) { args.push('-f', 'lavfi', '-i', `anullsrc=r=${SR}:cl=mono`); fc = `[${idx}:a]anull[a]`; }
-else if (!music) fc = parts.join(';') + `;${voice.join('')}amix=inputs=${voice.length}:normalize=0,apad,${master}[a]`;
-else fc = parts.join(';') + `;${voice.join('')}amix=inputs=${voice.length}:normalize=0,apad,asplit[vo][sc];[m][sc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=300[md];[vo][md]amix=inputs=2:duration=longest:normalize=0,${master}[a]`;
+if (!voice.length && !music) { ain.push('-f', 'lavfi', '-i', `anullsrc=r=${SR}:cl=mono`); fc = '[0:a]anull[a]'; }
+else if (!voice.length) fc = parts.join(';') + ';[m]anull[a]';
+else if (!music) fc = parts.join(';') + `;${voice.join('')}amix=inputs=${voice.length}:normalize=0,apad[a]`;
+else fc = parts.join(';') + `;${voice.join('')}amix=inputs=${voice.length}:normalize=0,apad,asplit[vo][sc];[m][sc]sidechaincompress=threshold=0.02:ratio=10:attack=10:release=350[md];[vo][md]amix=inputs=2:duration=longest:normalize=0[a]`;
+const mixWav = path.join(tmp, 'mix.wav');
+execFileSync('ffmpeg', ['-v', 'error', '-y', ...ain, '-filter_complex', fc, '-map', '[a]', '-t', TOTAL.toFixed(3), '-ac', '1', '-ar', String(SR), mixWav]);
+// measure once, then one fixed gain to about -14 LUFS (no dynamic levelling, so no pumping at the start)
+const meas = spawnSync('ffmpeg', ['-hide_banner', '-i', mixWav, '-af', 'loudnorm=I=-14:TP=-1.5:print_format=json', '-f', 'null', '-']).stderr.toString();
+let gain = 0; try { gain = -14 - parseFloat(JSON.parse(meas.slice(meas.lastIndexOf('{'))).input_i); if (!isFinite(gain)) gain = 0; } catch {}
 fs.mkdirSync(path.dirname(path.resolve(outFile)), { recursive: true });
-execFileSync('ffmpeg', [...args, '-filter_complex', fc, '-map', '0:v', '-map', '[a]', '-t', TOTAL.toFixed(3),
-  '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', String(FPS), '-ac', '1', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', outFile]);
+execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(FPS), '-i', path.join(tmp, '%05d.jpg'), '-i', mixWav, '-af', `volume=${gain.toFixed(2)}dB,alimiter=limit=0.84:level=false`,
+  '-map', '0:v', '-map', '1:a', '-t', TOTAL.toFixed(3), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', String(FPS), '-ac', '1', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', outFile]);
 if (!process.env.KEEP_FRAMES) fs.rmSync(tmp, { recursive: true, force: true });
 console.log(JSON.stringify({ out: outFile, seconds: +TOTAL.toFixed(2), beats: beats.length }));
