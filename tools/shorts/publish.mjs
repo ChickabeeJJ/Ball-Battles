@@ -13,15 +13,16 @@ const DRY = !!env.DRY_RUN;
 export function metadata(spec) {
   const tags = ['shorts', 'ballbattles', 'ballvsball', 'satisfying', 'simulation', 'gaming', 'whowins'];
   const title = `${spec.title.slice(0, 72)} | Who wins? #shorts`;
-  const game = env.GAME_URL ? `\nPlay it free: ${env.GAME_URL}` : '';
+  const game = env.GAME_URL || 'https://ballvsball.vercel.app';
   const description = [
     `${spec.hook} ${spec.names.join(' vs ')} on the ${spec.mapName} map.`,
     'Comment who you picked before the end!',
-    `Real, unedited Ball Battles fight (seed ${spec.seed}).${game}`,
+    '',
+    `Play Ball Vs Ball free in your browser: ${game}`,
     '',
     tags.map((t) => '#' + t).join(' '),
   ].join('\n');
-  const caption = `${spec.title} - ${spec.hook.toLowerCase()} Comment your pick! ${tags.filter((t) => t !== 'shorts').map((t) => '#' + t).join(' ')} #fyp`.slice(0, 2200);
+  const caption = `${spec.title} - ${spec.hook.toLowerCase()} Comment your pick! Play free: ${game.replace(/^https?:\/\//, '')} ${tags.filter((t) => t !== 'shorts').map((t) => '#' + t).join(' ')} #fyp`.slice(0, 2200);
   return { title, description, caption, tags };
 }
 
@@ -111,7 +112,7 @@ async function uploadPost(file, md, platforms) {
 }
 
 // ---------------------------------------------------------------- Zernio (zernio.com; free for 2 accounts)
-async function zernio(file, md, platforms) {
+export async function zernio(file, md, platforms) {
   const Z = 'https://zernio.com/api/v1', auth = { authorization: `Bearer ${env.ZERNIO_API_KEY}` };
   const jsonH = Object.assign({ 'content-type': 'application/json' }, auth);
   const acc = await json(await fetch(`${Z}/accounts`, { headers: auth }), 'zernio accounts');
@@ -132,7 +133,7 @@ async function zernio(file, md, platforms) {
   };
   if (platforms.includes('tiktok')) body.tiktokSettings = {
     privacy_level: env.TIKTOK_PRIVACY || 'PUBLIC_TO_EVERYONE', allow_comment: true, allow_duet: true, allow_stitch: true,
-    content_preview_confirmed: true, express_consent_given: true, media_type: 'video', video_made_with_ai: false,
+    content_preview_confirmed: true, express_consent_given: true, media_type: 'video', video_made_with_ai: !!md.ai,
   };
   const res = await json(await fetch(`${Z}/posts`, { method: 'POST', headers: Object.assign({ 'idempotency-key': md.key }, jsonH), body: JSON.stringify(body) }), 'zernio post');
   const post = res.post || res;

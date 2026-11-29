@@ -8,7 +8,7 @@ const BB = globalThis.BB;
 
 // Must match the settings record.mjs gives the page, so headless and browser fights are identical.
 const SETTINGS = { sound: 0.8, dark: false, hitlag: true, parrylag: true, reverseB: false, vibrate: false, dmgNumbers: true, impact: false, callouts: true, kamiCine: true, finisher: true, speed: 1 };
-const MIN_T = 12, MAX_T = 38; // sim seconds; the Short adds ~1.5s hook + ~3s winner reveal
+const MIN_T = 12, MAX_T = 27; // sim seconds; hit-pauses stretch this ~25% on video, + ~1.4s hook + ~3.4s winner card
 
 function rng(str) { // small string-seeded PRNG (mulberry32 over an FNV hash)
   let h = 2166136261;
@@ -19,37 +19,35 @@ const pickOne = (r, arr) => arr[Math.floor(r() * arr.length)];
 function pickN(r, arr, n) { const a = arr.slice(), out = []; while (out.length < n && a.length) out.push(a.splice(Math.floor(r() * a.length), 1)[0]); return out; }
 
 const ITEMS = BB.ITEMS;
-const byRarity = (rs) => ITEMS.filter((i) => rs.includes(i.rarity));
 const NAME = (id) => BB.ITEMS.find((i) => i.id === id).name;
-const MAPS_FUN = ['classic', 'classic', 'pillars', 'bouncy', 'saws', 'shrink', 'meteor', 'potato', 'large'];
 
-// Formats rotate by weight. Each returns { mode, ids, hook, title } (map + seed are added after).
-const FORMATS = [
-  { w: 45, make(r) { // straight duel
-    const [a, b] = pickN(r, ITEMS, 2);
-    return { mode: '1v1', ids: [a.id, b.id], hook: 'WHO WINS?', title: `${a.name} vs ${b.name}` };
-  } },
-  { w: 15, make(r) { // underdog
-    const a = pickOne(r, byRarity(['common'])), b = pickOne(r, byRarity(['legendary']));
-    return { mode: '1v1', ids: r() < 0.5 ? [a.id, b.id] : [b.id, a.id], hook: 'CAN THE UNDERDOG WIN?', title: `${a.name} (Common) vs ${b.name} (Legendary)` };
-  } },
-  { w: 15, make(r) {
-    const s = pickN(r, ITEMS, 4);
-    return { mode: 'ffa', ids: s.map((i) => i.id), hook: '4-WAY FREE FOR ALL', title: `${s.map((i) => i.name).join(' vs ')}` };
-  } },
-  { w: 10, make(r) {
-    const s = pickN(r, ITEMS, 4);
-    return { mode: '2v2', ids: s.map((i) => i.id), hook: '2 vs 2 TEAM BATTLE', title: `${s[0].name} + ${s[1].name} vs ${s[2].name} + ${s[3].name}` };
-  } },
-  { w: 8, make(r) {
-    const s = pickN(r, ITEMS, 6);
-    return { mode: '3v3', ids: s.map((i) => i.id), hook: '3 vs 3 SQUAD CHAOS', title: `Team ${s.slice(0, 3).map((i) => i.name).join('/')} vs Team ${s.slice(3).map((i) => i.name).join('/')}` };
-  } },
-  { w: 7, make(r) { // boss fight: Kami (1 HP god ball)
-    const b = pickOne(r, byRarity(['legendary']));
-    return { mode: '1v1', ids: ['kami', b.id], hook: '1 HP GOD vs ' + b.name.toUpperCase(), title: `Kami (1 HP god) vs ${b.name}` };
-  } },
-];
+// Ball progression (1v1 only, default Classic map). Balls enter in the order of the game's normal
+// ball menu (Weapon tab, sorted by rarity). Start with the first 8; once 35% of all possible pairs in
+// the current pool have been posted, the next 2 balls join. Repeats until every ball is in, then the
+// remaining unplayed pairs; after every pair has had a video, a fresh cycle starts.
+const RANK = { common: 0, rare: 1, epic: 2, legendary: 3, iridescent: 4 };
+const tabOf = (it) => (it.kami || it.dailyOnly || it.eventOnly || it.seasonBall ? 'special' : 'weapon');
+// Dummy never fights back, so it is left out of the videos entirely.
+const EXCLUDE = ['dummy'];
+const MENU = ITEMS.filter((i) => i.cat !== 'hidden' && tabOf(i) === 'weapon' && !EXCLUDE.includes(i.id)).sort((a, b) => RANK[a.rarity] - RANK[b.rarity]).map((i) => i.id);
+const START = 8, STEP = 2, GROW_AT = 0.35;
+const pairKey = (a, b) => [a, b].sort().join('|');
+
+function freshState() { return { version: 1, pool: START, done: [], cycle: 1 }; }
+function pairsOf(n) { const ids = MENU.slice(0, n), out = []; for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) out.push([ids[i], ids[j]]); return out; }
+// Records a posted (or unplayable) pair and grows the pool when the 35% mark is reached.
+function advance(state, ids) {
+  const st = JSON.parse(JSON.stringify(state || freshState()));
+  const k = pairKey(ids[0], ids[1]);
+  if (!st.done.includes(k)) st.done.push(k);
+  for (;;) {
+    const all = pairsOf(st.pool), done = all.filter(([a, b]) => st.done.includes(pairKey(a, b))).length;
+    if (st.pool < MENU.length && done >= Math.ceil(all.length * GROW_AT)) { st.pool = Math.min(MENU.length, st.pool + STEP); continue; }
+    if (st.pool >= MENU.length && done >= all.length) { st.done = []; st.cycle++; }
+    break;
+  }
+  return st;
+}
 
 function teamsFor(mode, ids) {
   const slots = ids.map((id, i) => ({ id, hp: 100, scale: 1, ov: { damage: 0, spin: 0, speed: 0 }, slot: i }));
@@ -58,39 +56,53 @@ function teamsFor(mode, ids) {
 }
 
 // Mirrors BBCapture.advance at 30fps (App.tick does 4 x 1/120 steps per frame).
-function simulate(mode, map, ids, seed) {
+function simulate(mode, map, ids, seed, maxT = MAX_T + 2) {
   const s = new BB.Sim({ seed, map, teams: teamsFor(mode, ids), settings: SETTINGS, controlSlot: null });
-  while (!s.over && s.t < MAX_T + 2) { for (let k = 0; k < 4; k++) s.step(1 / 120); s.events.length = 0; }
+  while (!s.over && s.t < maxT) { for (let k = 0; k < 4; k++) s.step(1 / 120); s.events.length = 0; }
   if (!s.over) return null;
   const win = s.balls.filter((b) => b.main && b.team === s.over.winner);
   const hpLeft = win.length ? Math.max(...win.map((b) => b.hp / b.maxHp)) : 1;
   return { t: s.over.t, winner: s.over.winner, hpLeft, winnerIds: win.map((b) => b.def.id) };
 }
 
-function pick(slotKey) {
-  const r = rng('ball-battles-shorts|' + slotKey);
-  const total = FORMATS.reduce((a, f) => a + f.w, 0);
-  for (let attempt = 0; attempt < 20; attempt++) {
-    let x = r() * total, fmt = FORMATS[0];
-    for (const f of FORMATS) { if ((x -= f.w) < 0) { fmt = f; break; } }
-    const m = fmt.make(r);
-    const map = m.mode === '1v1' && m.ids.includes('kami') ? 'classic' : pickOne(r, MAPS_FUN);
-    const found = [];
-    for (let seed = 1 + Math.floor(r() * 5000), n = 0; n < 160 && found.length < 6; seed++, n++) {
-      const res = simulate(m.mode, map, m.ids, seed);
-      if (res && res.winner >= 0 && res.t >= MIN_T && res.t <= MAX_T) found.push(Object.assign({ seed }, res));
+// Common balls do little damage, so their fights can run 40-100s. Those play at 1.5x, 2x or 3x (like the game's
+// own speed button) so every Short stays about the same length on screen.
+const SPEEDS = [1, 1.5, 2, 3];
+function findSeed(ids, r) {
+  for (const speed of SPEEDS) {
+    const lo = MIN_T * speed, hi = MAX_T * speed, found = [];
+    for (let seed = 1 + Math.floor(r() * 5000), n = 0; n < 60 && found.length < 4; seed++, n++) {
+      const res = simulate('1v1', 'classic', ids, seed, hi + 0.5);
+      if (res && res.winner >= 0 && res.t >= lo && res.t <= hi) found.push(Object.assign({ seed, speed }, res));
     }
-    if (!found.length) continue; // matchup never lands in the window (e.g. one-sided stomps): re-roll
-    found.sort((a, b) => a.hpLeft - b.hpLeft); // closest finish = most drama
-    const best = found[0];
-    const winnerName = best.winnerIds.length === 1 || m.mode === 'ffa' ? NAME(best.winnerIds[0]) : BB.TEAMS[best.winner].name + ' Team';
-    return Object.assign(m, { slotKey, map, mapName: BB.MAP[map].name, seed: best.seed, simT: +best.t.toFixed(2), winner: best.winner, winnerName, hpLeft: +best.hpLeft.toFixed(3), names: m.ids.map(NAME) });
+    if (found.length) return found.sort((a, b) => a.hpLeft - b.hpLeft)[0]; // closest finish = most drama
+  }
+  return null;
+}
+
+// Returns { spec, state }: the video to make, and the progression state to save once it's posted.
+// Pairs that never land in a watchable length are marked done (skipped) so they don't block growth.
+function pick(slotKey, state) {
+  const r = rng('ball-battles-shorts|' + slotKey);
+  let st = state && state.version === 1 ? state : freshState();
+  const skipped = [];
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const left = pairsOf(st.pool).filter(([a, b]) => !st.done.includes(pairKey(a, b)));
+    const pair = pickOne(r, left);
+    const ids = r() < 0.5 ? pair : [pair[1], pair[0]];
+    const best = findSeed(ids, r);
+    if (!best) { skipped.push(pairKey(...ids)); st = advance(st, ids); continue; }
+    const names = ids.map(NAME);
+    const spec = { mode: '1v1', ids, hook: 'WHO WINS?', title: `${names[0]} vs ${names[1]}`, slotKey, map: 'classic', mapName: BB.MAP.classic.name,
+      seed: best.seed, speed: best.speed, simT: +best.t.toFixed(2), winner: best.winner, winnerName: NAME(best.winnerIds[0]), hpLeft: +best.hpLeft.toFixed(3), names,
+      pool: st.pool, skipped };
+    return { spec, state: advance(st, ids) };
   }
   throw new Error('no playable matchup found for ' + slotKey);
 }
 
-module.exports = { pick, simulate, SETTINGS, BB };
+module.exports = { pick, advance, freshState, simulate, SETTINGS, BB, MENU };
 if (require.main === module) {
   const key = process.argv[2] || new Date().toISOString().slice(0, 13);
-  console.log(JSON.stringify(pick(key), null, 2));
+  console.log(JSON.stringify(pick(key, process.argv[3] ? JSON.parse(require('fs').readFileSync(process.argv[3], 'utf8')) : null), null, 2));
 }

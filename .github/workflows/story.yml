@@ -1,0 +1,142 @@
+name: TikTok story (daily)
+
+# Posts one ~1 minute "In this town..." story video to TikTok every 12 hours (00:07 and 12:07 UTC). Stories queue on the 'stories' branch (format: tools/story/FORMAT.md).
+on:
+  push:
+    branches: [story-go] # push here to test: dry run, unless the commit message contains [post]
+  schedule:
+    - cron: '40 11,23 * * *' # pre-render the next story (written by the trend task ~25 min earlier)
+    # post: 7:07pm and 7:07am US Eastern (TikTok's evening and morning peaks), 8:07pm / 8:07am Singapore.
+    # Checked every 30 min for the first 3 hours of each slot, so a late or skipped schedule only delays it.
+    - cron: '7,37 0-2,12-14 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Render only, do not post'
+        type: boolean
+        default: true
+      story:
+        description: 'Optional story id to (re)make, e.g. 004-dance'
+        required: false
+
+permissions:
+  contents: write # to record posted stories on the 'stories' branch and save previews
+
+concurrency:
+  group: story
+  cancel-in-progress: false
+
+jobs:
+  story:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the story queue
+        run: |
+          git fetch --depth 1 origin stories
+          mkdir queue && git --work-tree=queue checkout FETCH_HEAD -- . && git reset -q
+          ls queue
+      - name: Is a post due?
+        id: due
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] || [ "${{ github.event.schedule }}" = "40 11,23 * * *" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          KEY=$(python3 -c "import datetime as d; n=d.datetime.now(d.timezone.utc); print(f'{n:%Y-%m-%d}#{0 if n.hour < 12 else 12:02d}')")
+          if jq -e --arg k "$KEY" 'any(.[]; .slot == $k)' queue/posted.json >/dev/null 2>&1; then echo "already posted $KEY"; echo "go=false" >> "$GITHUB_OUTPUT"; else echo "go=true" >> "$GITHUB_OUTPUT"; echo "slot=$KEY" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/setup-node@v4
+        if: steps.due.outputs.go == 'true'
+        with:
+          node-version: '22'
+      - name: Install Playwright + Chromium + ffmpeg
+        if: steps.due.outputs.go == 'true'
+        run: |
+          npm install --no-audit --no-fund --no-save playwright@1.56.1
+          npx playwright install --with-deps chromium
+          which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - uses: actions/setup-python@v5
+        if: steps.due.outputs.go == 'true'
+        with:
+          python-version: '3.11'
+      - name: Install narrator voice
+        if: steps.due.outputs.go == 'true'
+        run: |
+          pip install --quiet piper-tts==1.2.0
+          mkdir -p voices
+          V=https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US/ryan/high
+          curl -sSfL -o voices/voice.onnx "$V/en_US-ryan-high.onnx"
+          curl -sSfL -o voices/voice.onnx.json "$V/en_US-ryan-high.onnx.json"
+          # TikTok story voice: john (medium), measured median F0 ~113 Hz
+          J=https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/john/medium
+          curl -sSfL -o voices/story.onnx "$J/en_US-john-medium.onnx"
+          curl -sSfL -o voices/story.onnx.json "$J/en_US-john-medium.onnx.json"
+      - name: Install Kokoro (story narrator)
+        if: steps.due.outputs.go == 'true'
+        run: |
+          pip install --quiet kokoro-onnx soundfile
+          R=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
+          curl -sSfL -o voices/kokoro-v1.0.onnx $R/kokoro-v1.0.onnx
+          curl -sSfL -o voices/voices-v1.0.bin $R/voices-v1.0.bin
+      - name: Get pre-rendered videos
+        if: steps.due.outputs.go == 'true'
+        run: |
+          mkdir -p ready
+          if git fetch -q --depth 1 origin story-ready 2>/dev/null; then git --work-tree=ready checkout FETCH_HEAD -- . && git reset -q; fi
+          ls ready
+      - name: Render and post
+        if: steps.due.outputs.go == 'true'
+        env:
+          STORY_DIR: queue
+          READY_DIR: ready
+          DUE_SLOT: ${{ steps.due.outputs.slot }}
+          MODE: ${{ github.event.schedule == '40 11,23 * * *' && 'prerender' || 'post' }}
+          STORY: ${{ inputs.story }}
+          DRY_RUN: ${{ ((github.event_name == 'workflow_dispatch' && inputs.dry_run) || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[post]'))) && '1' || '' }}
+          PIPER_MODEL: voices/voice.onnx
+          STORY_VOICE: voices/story.onnx
+          KOKORO_MODEL: voices/kokoro-v1.0.onnx,voices/voices-v1.0.bin
+          STORY_KOKORO_VOICE: ${{ vars.STORY_KOKORO_VOICE || 'am_adam' }}
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+          # ElevenLabs narrator when the secret exists (otherwise the free Kokoro voice)
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          STORY_ELEVEN_VOICE: ${{ vars.STORY_ELEVEN_VOICE }}
+          TIKTOK_PRIVACY: ${{ vars.TIKTOK_PRIVACY }}
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          # test pushes can pick a story with [story:<id>] in the commit message
+          if printf '%s' "$HEAD_MSG" | grep -q '\[free-voice\]'; then unset ELEVENLABS_API_KEY; echo "free voice only"; fi
+          if [ -z "$STORY" ]; then STORY=$(printf '%s' "$HEAD_MSG" | grep -o '\[story:[^]]*\]' | head -1 | sed 's/\[story:\(.*\)\]/\1/'); export STORY; fi
+          node tools/story/run.mjs
+      - name: Save the pre-rendered video to the 'story-ready' branch
+        if: steps.due.outputs.go == 'true' && (success() && hashFiles('story-out/ready/*.mp4') != '')
+        run: |
+          D=$(mktemp -d); cp story-out/ready/*.mp4 "$D/"
+          cd "$D" && git init -q -b story-ready && git config user.name bot && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add . && git commit -qm "Ready: $(ls *.mp4)" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" HEAD:story-ready
+      - name: Record as posted
+        if: steps.due.outputs.go == 'true' && (success() && hashFiles('story-out/posted.json') != '')
+        run: |
+          for i in 1 2 3; do
+            D=$(mktemp -d); git clone -q --depth 1 -b stories "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" "$D"
+            cp story-out/posted.json "$D/posted.json"; cd "$D"
+            git config user.name "story-bot"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add posted.json && git commit -qm "Posted $(jq -r '.[-1].id' posted.json)" && git push -q && break
+            cd - >/dev/null; sleep 5
+          done
+      - name: Ball narrator sample (manual runs)
+        if: steps.due.outputs.go == 'true' && (github.event_name != 'schedule')
+        env:
+          PIPER_MODEL: voices/voice.onnx
+        run: node tools/shorts/narrator.mjs Fibonacci Axe story-out/ball
+      - name: Save preview (manual runs) to the 'story-preview' branch
+        if: steps.due.outputs.go == 'true' && (github.event_name != 'schedule' && hashFiles('story-out/story.mp4') != '')
+        run: |
+          D=$(mktemp -d); cp story-out/story.mp4 "$D/"; cp story-out/ball/ball-narrator-sample.mp3 "$D/" 2>/dev/null || true
+          cd "$D" && git init -q -b story-preview && git config user.name bot && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add . && git commit -qm "Preview" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" HEAD:story-preview
+      - uses: actions/upload-artifact@v4
+        if: steps.due.outputs.go == 'true' && (always())
+        with:
+          name: story-${{ github.run_id }}
+          path: story-out/story.mp4
+          retention-days: 14
