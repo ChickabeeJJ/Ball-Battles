@@ -31,6 +31,7 @@ Per beat (all optional except `say`):
 - `time`: `day` `sunset` `night` (carries over to later beats) · `weather`: `rain` `snow` or `null`
 - `hold`: extra seconds of silence after the line (use on the punchline)
 - `fx`: `bang` (white flash, explosion sound, the animal beside me bursts into feathers) · `petGone`: true (animal no longer shown)
+- `place` (story-level default, or per beat; carries over): `street` (default) `park` `beach` `party` (string lights, DJ booth, confetti) `shop` (striped awning; `sign`: the shop's name, e.g. "BAKERY", no logos) `school` (`sign` optional). Pick places that fit the story and change place when the story moves.
 - `set`: `fountain` (with shot `alone`: me facing the town fountain) · `outfit`: `kfc` (red-and-white striped shirt on `them`/`both`)
 
 Writing rules: deadpan, absurd, built on a current meme/brainrot trend when one fits (e.g. Gary the pigeon riffs on
