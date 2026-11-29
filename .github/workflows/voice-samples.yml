@@ -1,0 +1,19 @@
+name: Voice samples
+on:
+  push:
+    branches: [voice-samples-tool]
+permissions:
+  contents: write
+jobs:
+  samples:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install --quiet piper-tts==1.2.0 && (which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg))
+      - run: tools/voices/samples.sh
+      - name: Publish samples to the voice-samples branch
+        run: |
+          cd samples && git init -q -b voice-samples && git config user.name bot && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add . && git commit -qm "Voice samples" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" HEAD:voice-samples
