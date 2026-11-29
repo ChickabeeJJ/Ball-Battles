@@ -15,7 +15,7 @@ const [specFile, outFile = 'shorts-out/short.mp4'] = process.argv.slice(2);
 const spec = JSON.parse(fs.readFileSync(specFile, 'utf8'));
 const FPS = 30, W = 1080, H = 1920, SR = 48000;
 const HOOK = 1.4;      // seconds of title card before the fight starts
-const OUTRO = 3.4;     // seconds after the K.O. (finisher + winner card)
+const OUTRO = 3.8;     // seconds after the K.O. (finisher + winner card)
 const MAX_FIGHT = 50;  // hard cap on fight seconds in the video
 const SETTINGS = { sound: 0.8, dark: false, hitlag: true, parrylag: true, reverseB: false, vibrate: false, dmgNumbers: true, impact: false, callouts: true, kamiCine: true, finisher: true, speed: 1 };
 
@@ -69,7 +69,7 @@ await page.evaluate((seed) => { BBCapture.start(seed); BB.app.impact = null; BBC
 // live HP + weapon stats underneath (the same stat lines the game shows under its arena).
 await page.evaluate(({ W, H, spec }) => {
   const C = document.createElement('canvas'); C.width = W; C.height = H;
-  const g = C.getContext('2d');
+  let g = C.getContext('2d');
   const A = 1000, AX = (W - A) / 2, AY = 470; // arena box; top ~200px and bottom ~300px are app UI
   const sim = () => BB.app.sim;
   const INK = '#1d1d22';
@@ -126,16 +126,25 @@ await page.evaluate(({ W, H, spec }) => {
       if (line) text(line, left ? x0 : x0 + bw, y0 + 88, 44, col(b), { align: left ? 'left' : 'right', max: bw + 40 });
     });
   }
+  // winner card: the panel and each line fade in one after another (no pops)
   function winnerCard(t) {
-    const k = ease(t / 0.3);
-    g.save(); g.globalAlpha = 0.82 * k; g.fillStyle = '#fbf3e6'; g.fillRect(AX, AY, A, A); g.restore();
+    const fade = (t0, d = 0.45) => ease((t - t0) / d);
     const s0 = sim(), w = s0.over ? s0.over.winner : -1, win = s0.balls.find((b) => b.main && b.team === w);
     const cy = AY + A / 2;
-    text('WINNER', W / 2, cy - 330, 120, '#ffd23f', { scale: 1 + (1 - k) * 0.6 });
-    if (win) BB.drawIcon(g, win.def.id, W / 2, cy - 90, 260 * k);
-    text(spec.winnerName.toUpperCase(), W / 2, cy + 140, 110, win ? col(win) : '#fff', { scale: 1 + (1 - k) * 0.4 });
-    if (t > 0.7) text('DID YOU CALL IT?', W / 2, cy + 270, 62, '#ffffff');
-    if (t > 1.2) text('PLAY FREE: BALLVSBALL.VERCEL.APP', W / 2, cy + 370, 46, '#9be7ff');
+    // draw each element fully opaque on a scratch layer, then fade the layer (keeps outlines clean)
+    const L = window.__layer || (window.__layer = Object.assign(document.createElement('canvas'), { width: W, height: H }));
+    const at = (a, fn) => {
+      if (a <= 0) return;
+      if (a >= 1) { fn(); return; }
+      const main = g; L.getContext('2d').clearRect(0, 0, W, H); g = L.getContext('2d'); fn(); g = main;
+      g.save(); g.globalAlpha = a; g.drawImage(L, 0, 0); g.restore();
+    };
+    at(fade(0, 0.5) * 0.85, () => { g.fillStyle = '#fbf3e6'; g.fillRect(AX, AY, A, A); });
+    at(fade(0.15), () => text('WINNER', W / 2, cy - 330, 120, '#ffd23f'));
+    at(fade(0.35), () => { if (win) BB.drawIcon(g, win.def.id, W / 2, cy - 90, 260); });
+    at(fade(0.55), () => text(spec.winnerName.toUpperCase(), W / 2, cy + 140, 110, win ? col(win) : '#fff'));
+    at(fade(1.0), () => text('DID YOU CALL IT?', W / 2, cy + 270, 62, '#ffffff'));
+    at(fade(1.45), () => text('PLAY FREE: BALLVSBALL.VERCEL.APP', W / 2, cy + 370, 46, '#9be7ff'));
   }
   function stamp(label, t, dur) {
     if (t < 0 || t > dur) return;
@@ -201,8 +210,15 @@ let narr = null, narrDur = 0;
 if (process.env.PIPER_MODEL) {
   try {
     narr = path.join(tmp, 'narr.wav');
-    const line = `${spec.names[0]} versus ${spec.names[1]}... who wins?`;
-    execFileSync(process.env.PIPER_BIN || 'piper', ['--model', process.env.PIPER_MODEL, '--output_file', narr, '--length_scale', process.env.PIPER_SPEED || '0.92'], { input: line, stdio: ['pipe', 'ignore', 'inherit'] });
+    // two sentences, so Piper puts a short natural pause after the names
+    const line = `${spec.names[0]} versus ${spec.names[1]}. Who wins?`;
+    const raw = path.join(tmp, 'narr_raw.wav');
+    execFileSync(process.env.PIPER_BIN || 'piper', ['--model', process.env.PIPER_MODEL, '--output_file', raw,
+      '--length_scale', process.env.PIPER_SPEED || '1.08', '--sentence_silence', '0.28'], { input: line, stdio: ['pipe', 'ignore', 'inherit'] });
+    // deepen: drop the pitch ~2 semitones without changing the speed
+    const PITCH = +(process.env.PIPER_PITCH || 0.89);
+    const sr = parseInt(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=sample_rate', '-of', 'csv=p=0', raw]).toString(), 10);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-af', `asetrate=${Math.round(sr * PITCH)},aresample=48000,atempo=${(1 / PITCH).toFixed(4)},bass=g=3:f=120`, narr]);
     narrDur = parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', narr]).toString());
     console.error(`narrator: "${line}" (${narrDur.toFixed(2)}s)`);
   } catch (e) { console.error('narrator failed, continuing without voice-over:', e.message); narr = null; }
