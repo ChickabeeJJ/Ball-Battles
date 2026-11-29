@@ -13,15 +13,16 @@ const DRY = !!env.DRY_RUN;
 export function metadata(spec) {
   const tags = ['shorts', 'ballbattles', 'ballvsball', 'satisfying', 'simulation', 'gaming', 'whowins'];
   const title = `${spec.title.slice(0, 72)} | Who wins? #shorts`;
-  const game = env.GAME_URL ? `\nPlay it free: ${env.GAME_URL}` : '';
+  const game = env.GAME_URL || 'https://ballvsball.vercel.app';
   const description = [
     `${spec.hook} ${spec.names.join(' vs ')} on the ${spec.mapName} map.`,
     'Comment who you picked before the end!',
-    `Real, unedited Ball Battles fight (seed ${spec.seed}).${game}`,
+    '',
+    `Play Ball Vs Ball free in your browser: ${game}`,
     '',
     tags.map((t) => '#' + t).join(' '),
   ].join('\n');
-  const caption = `${spec.title} - ${spec.hook.toLowerCase()} Comment your pick! ${tags.filter((t) => t !== 'shorts').map((t) => '#' + t).join(' ')} #fyp`.slice(0, 2200);
+  const caption = `${spec.title} - ${spec.hook.toLowerCase()} Comment your pick! Play free: ${game.replace(/^https?:\/\//, '')} ${tags.filter((t) => t !== 'shorts').map((t) => '#' + t).join(' ')} #fyp`.slice(0, 2200);
   return { title, description, caption, tags };
 }
 

@@ -445,10 +445,7 @@
         const tut = el('button', 'btn', 'Show Tutorial');
         tut.onclick = () => { BB.audio.play('click'); UI.onClose = null; UI.close(); app.onSettingsClosed(); if (app.state === 'menu') UI.tutorial(); else UI.toast('Finish the battle to see the tutorial'); };
         const privacyPolicy = el('a', 'btn', 'Privacy Policy');
-        const host = window.location.hostname.toLowerCase();
-        const hostedOnCrazyGames = host === 'crazygames.com' || host.endsWith('.crazygames.com');
-        privacyPolicy.href = hostedOnCrazyGames ? 'https://ballvsball.vercel.app/privacy/' : 'privacy-policy.html';
-        if (hostedOnCrazyGames) { privacyPolicy.target = '_blank'; privacyPolicy.rel = 'noopener noreferrer'; }
+        privacyPolicy.href = 'privacy-policy.html';
         privacyPolicy.setAttribute('aria-label', 'Read the Ball Battles Privacy Policy');
         privacyPolicy.style.display = 'block';
         privacyPolicy.style.textAlign = 'center';
@@ -488,7 +485,7 @@
       }, { onClose: () => app.resume(), width: '440px' });
     },
 
-    // ------------------------------------------------------------- PvP (CrazyGames)
+    // ------------------------------------------------------------- PvP
     pvpCreate() {
       const app = BB.app, setup = BB.save.data.setup, slot = setup.slots[0], it = BB.ITEM[slot.id];
       UI.open((sheet) => {
@@ -507,7 +504,7 @@
           const code = app.encodeChallenge(slot, setup.map, 'Friend');
           const link = BB.sdk.inviteLink({ pvp: code });
           BB.sdk.showInvite({ pvp: code });
-          if (!link) { UI.toast('Invites only work on CrazyGames'); return; }
+          if (!link) { UI.toast('Invite links aren\'t available in this version'); return; }
           out.value = link;
           try { await navigator.clipboard.writeText(link); UI.toast('Link copied! Send it to a friend'); } catch (e) { out.select(); UI.toast('Copy the link and send it to a friend'); }
         };
@@ -681,7 +678,7 @@
             BB.audio.play('click');
             const me = res.pvp.teams[0][0];
             const link = BB.sdk.inviteLink({ pvp: app.encodeChallenge(me, res.pvp.map, 'Friend') });
-            if (!link) { UI.toast('Invites only work on CrazyGames'); return; }
+            if (!link) { UI.toast('Invite links aren\'t available in this version'); return; }
             try { navigator.clipboard.writeText(link); } catch (e) { /* clipboard blocked */ }
             UI.toast('Challenge link copied!');
           };

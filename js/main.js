@@ -18,50 +18,21 @@
     last: 0,
     capture: /[?&]capture\b/.test(location.search),
 
-    // Loader: five segments, one per real boot stage. Inside the current stage the bar keeps
-    // creeping toward the segment's end so it never sits still, and a time floor (~1.1s, just past the final clash of the
-    // length of the intro fight) keeps it from snapping straight to 100%. Tap or key skips.
+    // Loader: a thin bar that follows the real boot stages, then fades out.
     loader: {
-      STAGES: ['Contacting the arena', 'Loading your save', 'Sharpening blades', 'Building the arena', 'Polishing balls'],
-      t0: performance.now(), stage: 0, sub: 0, stageT: performance.now(), shown: 0, raf: 0, lastDone: -1,
-      tick() {
-        const L = App.loader, now = performance.now(), N = L.STAGES.length;
-        const tk = Math.min(1, (now - L.t0) / 2100); // the intro fight (at 0.825x) lasts ~1.75s
-        const timeCap = App.capture ? 1 : 1 - Math.pow(1 - tk, 2);
-        const creep = L.stage >= N ? 0 : Math.max(L.sub, 0.88 * (1 - Math.exp(-(now - L.stageT) / 436)));
-        const realCap = Math.min(1, (L.stage + creep) / N);
-        const cap = Math.min(timeCap, realCap);
-        if (cap > L.shown) { L.shown += (cap - L.shown) * 0.24; if (cap - L.shown < 0.002) L.shown = cap; }
-        const cells = document.querySelectorAll('#ldBar > i');
-        const done = Math.min(N, Math.floor(L.shown * N + 1e-6));
-        cells.forEach((c, j) => { c.firstChild.style.transform = 'scaleX(' + Math.max(0, Math.min(1, L.shown * N - j)).toFixed(3) + ')'; });
-        for (let j = L.lastDone + 1; j < done; j++) if (cells[j]) cells[j].classList.add('done');
-        L.lastDone = Math.max(L.lastDone, done - 1);
-        const idx = Math.min(N - 1, done);
-        const p = document.getElementById('ldPct'), tip = document.getElementById('ldTip'), st = document.getElementById('ldStep');
-        if (p) p.textContent = Math.round(L.shown * 100) + '%';
-        if (tip) tip.textContent = L.shown >= 1 ? 'Ready!' : L.STAGES[idx] + '...';
-        if (st) st.textContent = Math.min(N, idx + 1) + '/' + N;
-        L.raf = L.shown < 1 ? requestAnimationFrame(L.tick) : 0;
-      },
-      // stage k finished (sub = progress inside the next stage, 0..1)
-      set(k, sub) {
-        if (k > this.stage) { this.stage = k; this.stageT = performance.now(); this.sub = 0; }
-        if (sub != null) this.sub = Math.max(this.sub, Math.min(0.99, sub));
-        if (!this.raf) this.raf = requestAnimationFrame(this.tick);
+      N: 5, stage: 0,
+      set(k) {
+        this.stage = Math.max(this.stage, k);
+        const f = document.getElementById('ldFill');
+        if (f) f.style.width = Math.round(Math.min(1, (this.stage + 1) / (this.N + 1)) * 100) + '%';
       },
       async done() {
         const el = document.getElementById('loader');
         if (!el) return;
-        this.set(this.STAGES.length);
-        await new Promise((r) => {
-          const skip = () => { this.shown = 1; this.tick(); r(); };
-          const chk = () => (this.shown >= 1 && performance.now() - this.t0 > 2400 ? setTimeout(r, 120) : requestAnimationFrame(chk));
-          if (App.capture) { skip(); return; }
-          chk(); el.addEventListener('pointerdown', skip, { once: true }); window.addEventListener('keydown', skip, { once: true });
-        });
+        const f = document.getElementById('ldFill'); if (f) f.style.width = '100%';
+        if (!App.capture) await new Promise((r) => setTimeout(r, 180));
         el.classList.add('out');
-        setTimeout(() => el.remove(), 650);
+        setTimeout(() => el.remove(), 400);
       },
     },
 

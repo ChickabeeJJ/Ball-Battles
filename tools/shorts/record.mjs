@@ -139,7 +139,7 @@ await page.evaluate(({ W, H, spec, FPS, HOOK }) => {
     winners.forEach((b, i) => BB.drawIcon(g, b.def.id, W / 2 + (i - (winners.length - 1) / 2) * 260, 930 + DY, 240 * k));
     text(spec.winnerName.toUpperCase(), W / 2, 1190 + DY, 108, winners.length === 1 ? BB.itemColor(winners[0].def.id) : teamCol(w), { scale: 1 + (1 - k) * 0.5 });
     if (t > 0.8) text('DID YOU CALL IT?', W / 2, 1340 + DY, 64, '#ffffff');
-    if (t > 1.3) text('NEW BATTLE EVERY DAY', W / 2, 1450 + DY, 52, '#9be7ff');
+    if (t > 1.3) text('PLAY FREE: BALLVSBALL.VERCEL.APP', W / 2, 1450 + DY, 50, '#9be7ff');
   }
   function stamp(label, t, dur = 0.7) {
     if (t < 0 || t > dur) return;
