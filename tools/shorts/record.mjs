@@ -213,7 +213,6 @@ const WIN_AT = outroAt + 0.35; // when the winner's name appears on the card
 if (process.env.PIPER_MODEL) {
   try { ({ file: narr, dur: narrDur } = speak(`${spec.names[0]} versus ${spec.names[1]}. Who wins?`, 'narr')); }
   catch (e) { console.error('narrator failed, continuing without voice-over:', e.message); narr = null; }
-  try { win = announce(spec.winnerName, 'win'); } catch (e) { console.error('winner line failed:', e.message); }
 }
 
 // Music bed: alternate the owner's two tracks, ducked under the narrator, faded out at the end.

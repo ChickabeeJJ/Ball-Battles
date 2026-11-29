@@ -1,7 +1,7 @@
 // Ball video narrator, spoken by Piper (open-source offline TTS, voice en_US-ryan-high).
 //   intro:  "<A> versus <B>. Who wins?"  natural pitch (clear), warmed with a low shelf so it sounds
 //           deeper without the rasp a pitch-shift adds
-//   winner: "<W>... wins!"               announcer style: slower, weighty, clear (no echo), soft low hit
+//   (announce() is kept but not used: the videos no longer say who won)
 // Both take an output path without extension and return { file, dur }.
 //   node tools/shorts/narrator.mjs "Fibonacci" "Axe" outdir   (renders a sample of both lines)
 import { execFileSync } from 'node:child_process';

@@ -296,7 +296,9 @@ function pushChar(ch, t) {
     const items = PROPS[ch.prop] || PROPS.gift;
     for (const p of items) { const cl = add(hand, p.o); pushBox({ c: add(base, mul(mv(B, cl), sc)), h: mul(p.h, sc), R: B, col: p.col, e: p.e }); }
   }
-  if (ch.pet && PETS[ch.pet]) {
+  if (ch.pet && PETS[ch.pet] && ch.petGone) { petAt = add(base, mv(Ry(ch.yaw), V(-.95 * sc, .3, .6 * sc))); }
+  else if (ch.pet && PETS[ch.pet]) {
+    petAt = add(base, mv(Ry(ch.yaw), V(-.95 * sc, .3, .6 * sc)));
     const hop = ch.action === 'walk' || ch.action === 'run' ? 0 : Math.abs(Math.sin((t + (ch.ph || 0)) * 5)) * .06;
     const pb = add(base, mv(Ry(ch.yaw), V(-.95 * sc, hop, .6 * sc)));
     for (const p of PETS[ch.pet]) pushBox({ c: add(pb, mv(Ry(ch.yaw), p.o)), h: p.h, R: Ry(ch.yaw), col: p.col, e: p.e });
@@ -353,7 +355,20 @@ function drawTown() {
 }
 
 // ------------------------------------------------------------------ story state
-let S = null, TL = null, cast = {};
+let S = null, TL = null, cast = {}, petAt = null;
+// "bang": white flash, the animal disappears in a puff of feathers
+function bang(t) {
+  if (t < 0.25) { g.fillStyle = `rgba(255,255,255,${0.9 * (1 - t / 0.25)})`; g.fillRect(-50, -50, W + 100, H + 100); }
+  if (!petAt) return;
+  const c = toCam(petAt); if (c[2] < .3) return;
+  const [x0, y0] = proj(c), r = rng('feathers');
+  for (let i = 0; i < 26; i++) {
+    const a = r() * Math.PI * 2, sp = 250 + r() * 500, k = Math.min(t, 2.5);
+    const x = x0 + Math.cos(a) * sp * (1 - Math.exp(-k * 3)) / 3 + Math.sin(k * 3 + i) * 25, y = y0 + Math.sin(a) * sp * (1 - Math.exp(-k * 3)) / 3 + k * 90;
+    g.save(); g.translate(x, y); g.rotate(Math.sin(k * 4 + i) * 0.8); g.globalAlpha = Math.max(0, 1 - k / 2.5);
+    g.fillStyle = i % 3 ? '#c9ccd4' : '#8f95a3'; g.beginPath(); g.ellipse(0, 0, 22, 8, 0, 0, 7); g.fill(); g.restore();
+  }
+}
 window.setup = (story, timeline) => {
   S = story; TL = timeline; buildTown(story.id || 'town');
   const r = rng((story.id || 'x') + 'cast');
@@ -390,14 +405,17 @@ function groundAndRoad() {
   gr.addColorStop(0, rgb(f, .95)); gr.addColorStop(1, rgb(f, 0));
   g.fillStyle = gr; g.fillRect(-60, hz - 40, W + 120, 460);
 }
-function lampGlow() {
+function lampGlow() { // queued as depth-sorted items so anything in front of a lamp covers its glow
   if (TM !== TIMES.night) return;
   for (const L of lamps) {
     const c = toCam(L); if (c[2] < .5) continue;
-    const [x, y] = proj(c), rr = 260 / c[2] * 6;
-    const gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, 'rgba(255,230,150,.55)'); gr.addColorStop(1, 'rgba(255,230,150,0)');
-    g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2);
+    polys.push({ glow: L, depth: Math.hypot(...sub(L, cam.pos)) - 0.3 });
   }
+}
+function drawGlow(L) {
+  const c = toCam(L), [x, y] = proj(c), rr = 260 / c[2] * 6;
+  const gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, 'rgba(255,230,150,.55)'); gr.addColorStop(1, 'rgba(255,230,150,0)');
+  g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2);
 }
 function weatherFx(t, kind) {
   if (!kind) return;
@@ -478,7 +496,7 @@ window.draw = (t) => {
   let i = TL.beats.findIndex((x) => t < x.end); if (i < 0) i = TL.beats.length - 1;
   const bt = TL.beats[i], b = S.beats[i], lt = Math.max(0, t - bt.start + (i === 0 ? bt.start : 0));
   TM = TIMES[b._time] || TIMES.day;
-  polys = [];
+  polys = []; petAt = null;
   const chars = shot(b, lt, bt.end - (i === 0 ? 0 : bt.start));
   g.setTransform(1, 0, 0, 1, 0, 0);
   // little zoom punch on every cut
@@ -492,10 +510,11 @@ window.draw = (t) => {
     g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill();
   }
   drawTown();
-  for (const ch of chars) pushChar(ch, lt);
-  polys.sort((a, b2) => b2.depth - a.depth);
-  for (const p of polys) drawPoly(p);
+  for (const ch of chars) { if (b.fx === 'bang' && lt > 0.08) ch.petGone = true; if (b.petGone) ch.petGone = true; pushChar(ch, lt); }
   lampGlow();
+  polys.sort((a, b2) => b2.depth - a.depth);
+  for (const p of polys) p.glow ? drawGlow(p.glow) : drawPoly(p);
+  if (b.fx === 'bang') bang(lt);
   weatherFx(t, b._weather);
   // vignette
   const vg = g.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.28)');

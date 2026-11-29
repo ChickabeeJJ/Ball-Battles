@@ -75,10 +75,11 @@ for (let f = 0; f < N; f++) {
 }
 
 // ---------------------------------------------------------------- music bed
-// Narrator only by default. STORY_MUSIC=<file> adds a music bed (ducked under the voice);
-// STORY_MUSIC=loop uses a small original loop.
-let music = process.env.STORY_MUSIC && process.env.STORY_MUSIC !== 'loop' && fs.existsSync(process.env.STORY_MUSIC) ? process.env.STORY_MUSIC : null;
-if (!music && process.env.STORY_MUSIC === 'loop') {
+// Music bed: music/story-bed.mp3 (the owner's track), ducked under the voice. STORY_MUSIC=<file> swaps
+// it, STORY_MUSIC=none turns it off, STORY_MUSIC=loop uses a small original loop.
+const BED = process.env.STORY_MUSIC || path.join(ROOT, 'music/story-bed.mp3');
+let music = BED !== 'loop' && BED !== 'none' && fs.existsSync(BED) ? BED : null;
+if (!music && BED === 'loop') {
   // small original loop: soft plucked chords + bass + light hats, 100 bpm
   const b64 = await page.evaluate(async ({ secs, SR, seed }) => {
     const ac = new OfflineAudioContext(1, Math.ceil(secs * SR), SR), out = ac.createGain(); out.gain.value = 0.5; out.connect(ac.destination);
@@ -109,7 +110,7 @@ await browser.close(); server.close();
 const args = ['-v', 'error', '-y', '-framerate', String(FPS), '-i', path.join(tmp, '%05d.jpg')];
 const parts = [], voice = [];
 let idx = 1;
-if (music) { args.push('-stream_loop', '-1', '-i', music); parts.push(`[1:a]aresample=${SR},volume=${process.env.STORY_MUSIC_VOL || 0.4},afade=t=out:st=${(TOTAL - 1).toFixed(2)}:d=1[m]`); idx = 2; }
+if (music) { args.push('-stream_loop', '-1', '-i', music); parts.push(`[1:a]aresample=${SR},volume=${process.env.STORY_MUSIC_VOL || 0.35},afade=t=out:st=${(TOTAL - 1).toFixed(2)}:d=1[m]`); idx = 2; }
 for (const b of beats) if (b.file) { args.push('-i', b.file); parts.push(`[${idx}:a]aresample=${SR},adelay=${Math.round(b.start * 1000)}[v${idx}]`); voice.push(`[v${idx}]`); idx++; }
 const master = 'alimiter=limit=0.95,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000';
 let fc;
