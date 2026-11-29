@@ -167,8 +167,53 @@
    "say": "Best pigeon in town.",
    "shot": "closeup",
    "prop": "pigeon",
-   "mood": "happy",
-   "hold": 0.8
+   "mood": "happy"
+  },
+  {
+   "say": "Then the door opened again.",
+   "shot": "crowd",
+   "action": "idle",
+   "mood": "shocked"
+  },
+  {
+   "say": "A man from KFC walked in.",
+   "shot": "them",
+   "who": 9,
+   "mood": "smug"
+  },
+  {
+   "say": "He looked at Gary.",
+   "shot": "them",
+   "who": 9,
+   "mood": "neutral",
+   "action": "point"
+  },
+  {
+   "say": "Gary looked at him.",
+   "shot": "closeup",
+   "prop": "pigeon",
+   "mood": "shocked"
+  },
+  {
+   "say": "Bang.",
+   "shot": "me",
+   "prop": "pigeon",
+   "fx": "bang",
+   "mood": "shocked",
+   "action": "shocked",
+   "hold": 0.4
+  },
+  {
+   "say": "Gary is a three piece meal now.",
+   "shot": "closeup",
+   "mood": "blank"
+  },
+  {
+   "say": "Rest in peace, Gary.",
+   "shot": "alone",
+   "mood": "cry",
+   "action": "sad",
+   "hold": 0.9
   }
  ]
 }
