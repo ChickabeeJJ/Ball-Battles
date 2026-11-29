@@ -1,13 +1,15 @@
 {
  "id": "101-gary",
- "caption": "in this town everyone has a dog that follows them everywhere\u2026 except me. i have gary \ud83d\udc26",
+ "caption": "gary had places to be \ud83d\udc26\ud83d\udca5",
  "hashtags": [
   "inthistown",
   "storytime",
+  "pigeon",
   "animation",
   "funny",
-  "wholesome",
-  "fyp"
+  "darkhumor",
+  "fyp",
+  "foryou"
  ],
  "time": "day",
  "beats": [
@@ -181,14 +183,16 @@
    "say": "A man from KFC walked in.",
    "shot": "them",
    "who": 9,
-   "mood": "smug"
+   "mood": "smug",
+   "outfit": "kfc"
   },
   {
    "say": "He looked at Gary.",
    "shot": "them",
    "who": 9,
    "mood": "neutral",
-   "action": "point"
+   "action": "point",
+   "outfit": "kfc"
   },
   {
    "say": "Gary looked at him.",
