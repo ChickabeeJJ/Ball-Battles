@@ -10,7 +10,7 @@ posts the next unposted story to TikTok.
   "caption": "in this town everyone ... except me 🧦",        // TikTok caption (hashtags are added)
   "hashtags": ["inthistown", "storytime", "animation", "funny", "relatable", "fyp"],
   "time": "day",                                           // day | sunset | night (start)
-  "beats": [                                                // one line of narration each, 5-9 beats, ~12-20 s total
+  "beats": [                                                // one line of narration each: 22-30 beats, 150-175 words (~65-75 s)
     { "say": "In this town,", "shot": "town" },
     { "say": "everyone gets a free sandwich.", "shot": "crowd", "action": "cheer", "prop": "sandwich" },
     { "say": "Except me.", "shot": "me", "mood": "blank" },
@@ -32,5 +32,14 @@ Per beat (all optional except `say`):
 - `hold`: extra seconds of silence after the line (use on the punchline)
 
 Writing rules: deadpan, absurd, clean (no sexual, violent, drug or mean content; nothing about real people
-or brands). Structure: "In this town," / everyone has X / "Except me." / my weird version / 1-3 escalating
-lines / punchline. Write numbers as words. Keep lines short so the read stays snappy.
+or brands). Each video is a full story of about one minute with a real ending:
+1. Setup (4-5 beats): "In this town," / everyone has X (2-3 examples) / "Except me." / my weird version.
+2. How it goes for me (5-7 beats), getting sillier.
+3. I try to change it, or find out why (6-8 beats).
+4. A twist that reframes everything (3-5 beats), often warm or surprising.
+5. A conclusive ending plus one last deadpan line (2-3 beats; `hold` on the last).
+Write numbers as words. One short sentence or phrase per beat. Vary the shots; use `closeup` for reactions.
+
+## Voice (narrator only, no music)
+Piper `en_US-john-medium`: measured median F0 ~113 Hz (p10-p90 101-130 Hz), lifted 5% with formant-preserving
+pitch shift to ~119 Hz, ~150 words per minute, calm, deadpan, dry (no reverb), gentle compression, mono 48 kHz.

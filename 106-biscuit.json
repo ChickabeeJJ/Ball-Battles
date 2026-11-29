@@ -1,0 +1,174 @@
+{
+ "id": "106-biscuit",
+ "caption": "in this town everybody's mom picks them up from school\u2026 except mine \ud83d\udc36",
+ "hashtags": [
+  "inthistown",
+  "storytime",
+  "animation",
+  "funny",
+  "wholesome",
+  "fyp"
+ ],
+ "time": "day",
+ "beats": [
+  {
+   "say": "In this town,",
+   "shot": "town"
+  },
+  {
+   "say": "everybody's mom picks them up from school.",
+   "shot": "crowd",
+   "action": "wave",
+   "mood": "happy"
+  },
+  {
+   "say": "Right on time. With snacks.",
+   "shot": "crowd",
+   "action": "eat",
+   "prop": "cookie"
+  },
+  {
+   "say": "Except me.",
+   "shot": "me",
+   "mood": "blank"
+  },
+  {
+   "say": "My mom sends the dog.",
+   "shot": "me",
+   "prop": "dog",
+   "mood": "neutral"
+  },
+  {
+   "say": "His name is Biscuit.",
+   "shot": "closeup",
+   "prop": "dog",
+   "mood": "happy"
+  },
+  {
+   "say": "Biscuit is always late.",
+   "shot": "alone",
+   "mood": "sad",
+   "action": "sad"
+  },
+  {
+   "say": "Like, really late.",
+   "shot": "closeup",
+   "mood": "blank"
+  },
+  {
+   "say": "One time it got dark.",
+   "shot": "alone",
+   "mood": "sad",
+   "time": "night"
+  },
+  {
+   "say": "The teachers went home. The janitor went home.",
+   "shot": "town",
+   "action": "walk",
+   "mood": "neutral"
+  },
+  {
+   "say": "I was still waiting at the gate.",
+   "shot": "alone",
+   "mood": "cry",
+   "action": "sad"
+  },
+  {
+   "say": "Then Biscuit showed up, with a sandwich in his mouth.",
+   "shot": "me",
+   "prop": "dog",
+   "mood": "shocked"
+  },
+  {
+   "say": "Not for me. For him.",
+   "shot": "closeup",
+   "prop": "sandwich",
+   "mood": "angry",
+   "time": "day"
+  },
+  {
+   "say": "So last week, I followed him.",
+   "shot": "street",
+   "action": "walk",
+   "prop": "dog"
+  },
+  {
+   "say": "First, he went to the bakery.",
+   "shot": "me",
+   "prop": "bread",
+   "mood": "neutral", "action": "think"
+  },
+  {
+   "say": "Then to the park.",
+   "shot": "alone",
+   "prop": "dog",
+   "mood": "neutral"
+  },
+  {
+   "say": "Then he sat on a bench with an old man, for an hour.",
+   "shot": "both",
+   "who": 8,
+   "mood": "neutral",
+   "otherMood": "happy"
+  },
+  {
+   "say": "The old man fed the pigeons.",
+   "shot": "them",
+   "who": 8,
+   "prop": "pigeon",
+   "mood": "happy"
+  },
+  {
+   "say": "Biscuit just sat there with him.",
+   "shot": "me",
+   "prop": "dog",
+   "mood": "shocked"
+  },
+  {
+   "say": "The next day, I asked my mom about it.",
+   "shot": "me",
+   "action": "think",
+   "mood": "neutral"
+  },
+  {
+   "say": "She said, that's your grandpa.",
+   "shot": "closeup",
+   "mood": "shocked"
+  },
+  {
+   "say": "He gets lonely.",
+   "shot": "them",
+   "who": 8,
+   "mood": "sad",
+   "time": "sunset"
+  },
+  {
+   "say": "Biscuit visits him every day.",
+   "shot": "me",
+   "prop": "dog",
+   "mood": "sad",
+   "time": "sunset"
+  },
+  {
+   "say": "So now, after school, I don't wait at the gate.",
+   "shot": "street",
+   "action": "walk",
+   "prop": "dog"
+  },
+  {
+   "say": "I walk to the bench.",
+   "shot": "both",
+   "who": 8,
+   "otherMood": "happy",
+   "mood": "happy"
+  },
+  {
+   "say": "And all three of us are late together.",
+   "shot": "me",
+   "prop": "dog",
+   "mood": "happy",
+   "action": "cheer",
+   "hold": 0.8
+  }
+ ]
+}

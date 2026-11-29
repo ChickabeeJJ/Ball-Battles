@@ -1,0 +1,158 @@
+{
+ "id": "107-boxes",
+ "caption": "in this town everyone gets a present on their birthday\u2026 except me \ud83d\udce6",
+ "hashtags": [
+  "inthistown",
+  "storytime",
+  "animation",
+  "funny",
+  "wholesome",
+  "fyp"
+ ],
+ "time": "day",
+ "beats": [
+  {
+   "say": "In this town,",
+   "shot": "town"
+  },
+  {
+   "say": "everyone gets a present on their birthday.",
+   "shot": "crowd",
+   "action": "cheer",
+   "prop": "gift"
+  },
+  {
+   "say": "A bike. A puppy. A brand new phone.",
+   "shot": "crowd",
+   "action": "hold",
+   "prop": "dog"
+  },
+  {
+   "say": "Except me.",
+   "shot": "me",
+   "mood": "blank"
+  },
+  {
+   "say": "I get the box the present came in.",
+   "shot": "me",
+   "prop": "box",
+   "mood": "blank"
+  },
+  {
+   "say": "Every year. Just a box.",
+   "shot": "closeup",
+   "prop": "box",
+   "mood": "sad"
+  },
+  {
+   "say": "One year, I opened the box,",
+   "shot": "me",
+   "prop": "box",
+   "mood": "neutral"
+  },
+  {
+   "say": "and inside it, was another box.",
+   "shot": "closeup",
+   "prop": "box",
+   "mood": "shocked"
+  },
+  {
+   "say": "And inside that one, another box.",
+   "shot": "me",
+   "prop": "box",
+   "mood": "blank"
+  },
+  {
+   "say": "I've been opening it since twenty twenty two.",
+   "shot": "alone",
+   "prop": "box",
+   "mood": "sad",
+   "action": "hold"
+  },
+  {
+   "say": "Boxes inside boxes inside boxes.",
+   "shot": "me",
+   "prop": "box",
+   "action": "spin",
+   "mood": "blank"
+  },
+  {
+   "say": "My whole room is full of boxes.",
+   "shot": "closeup",
+   "mood": "blank"
+  },
+  {
+   "say": "My mom can't even get in.",
+   "shot": "them",
+   "who": 7,
+   "mood": "angry"
+  },
+  {
+   "say": "Last night, I opened the very last one.",
+   "shot": "me",
+   "prop": "box",
+   "mood": "neutral",
+   "time": "night"
+  },
+  {
+   "say": "It was tiny. The size of a button.",
+   "shot": "closeup",
+   "prop": "key",
+   "mood": "shocked"
+  },
+  {
+   "say": "Inside was a little piece of paper.",
+   "shot": "me",
+   "prop": "ticket",
+   "mood": "neutral"
+  },
+  {
+   "say": "It said, look behind you.",
+   "shot": "closeup",
+   "prop": "ticket",
+   "mood": "shocked"
+  },
+  {
+   "say": "So I turned around.",
+   "shot": "me",
+   "action": "spin",
+   "mood": "shocked"
+  },
+  {
+   "say": "Every box in my room was stacked into a giant castle.",
+   "shot": "alone",
+   "mood": "shocked",
+   "action": "shocked"
+  },
+  {
+   "say": "With a door. And windows. And a little flag on top.",
+   "shot": "me",
+   "mood": "happy"
+  },
+  {
+   "say": "And a sign that said, happy birthday.",
+   "shot": "closeup",
+   "mood": "cry"
+  },
+  {
+   "say": "My whole family had been helping, one box at a time.",
+   "shot": "crowd",
+   "action": "cheer",
+   "prop": "partyhat",
+   "time": "day"
+  },
+  {
+   "say": "Best present in town.",
+   "shot": "me",
+   "prop": "partyhat",
+   "action": "cheer",
+   "mood": "happy"
+  },
+  {
+   "say": "Still not a puppy, though.",
+   "shot": "closeup",
+   "mood": "blank",
+   "hold": 0.8
+  }
+ ]
+}

@@ -1,0 +1,194 @@
+{
+ "id": "103-silent-dance",
+ "caption": "in this town everyone can dance\u2026 except me \ud83d\udd7a",
+ "hashtags": [
+  "inthistown",
+  "storytime",
+  "animation",
+  "funny",
+  "wholesome",
+  "fyp"
+ ],
+ "time": "day",
+ "beats": [
+  {
+   "say": "In this town,",
+   "shot": "town"
+  },
+  {
+   "say": "everyone can dance.",
+   "shot": "crowd",
+   "action": "dance"
+  },
+  {
+   "say": "The baker dances.",
+   "shot": "them",
+   "action": "dance",
+   "who": 1,
+   "mood": "happy"
+  },
+  {
+   "say": "The mail lady dances.",
+   "shot": "them",
+   "action": "dance",
+   "who": 3,
+   "mood": "happy"
+  },
+  {
+   "say": "Even the old man at the bus stop does backflips.",
+   "shot": "them",
+   "action": "spin",
+   "who": 5,
+   "mood": "smug"
+  },
+  {
+   "say": "Except me.",
+   "shot": "me",
+   "mood": "blank"
+  },
+  {
+   "say": "When I dance, the music stops.",
+   "shot": "me",
+   "action": "dance",
+   "mood": "happy"
+  },
+  {
+   "say": "Not on purpose.",
+   "shot": "me",
+   "action": "shrug"
+  },
+  {
+   "say": "The speakers just give up.",
+   "shot": "closeup",
+   "mood": "blank"
+  },
+  {
+   "say": "At my cousin's wedding, I took one step,",
+   "shot": "both",
+   "action": "dance",
+   "mood": "happy",
+   "otherMood": "happy"
+  },
+  {
+   "say": "and the whole sound system turned off.",
+   "shot": "closeup",
+   "mood": "shocked",
+   "action": "shocked"
+  },
+  {
+   "say": "Everyone thought it was a power cut.",
+   "shot": "crowd",
+   "action": "idle",
+   "mood": "shocked",
+   "time": "night"
+  },
+  {
+   "say": "It was me.",
+   "shot": "alone",
+   "mood": "sad",
+   "time": "night"
+  },
+  {
+   "say": "So I practised.",
+   "shot": "me",
+   "mood": "angry",
+   "time": "night"
+  },
+  {
+   "say": "Every night, in my room, with no music at all.",
+   "shot": "me",
+   "action": "dance",
+   "mood": "neutral"
+  },
+  {
+   "say": "Just me, and the sound of my own feet.",
+   "shot": "closeup",
+   "action": "dance",
+   "mood": "blank"
+  },
+  {
+   "say": "For a whole year.",
+   "shot": "alone",
+   "action": "dance",
+   "mood": "neutral",
+   "time": "day"
+  },
+  {
+   "say": "Then the town had its big summer dance contest.",
+   "shot": "crowd",
+   "action": "cheer",
+   "prop": "trophy"
+  },
+  {
+   "say": "I signed up.",
+   "shot": "me",
+   "prop": "pencil",
+   "mood": "smug"
+  },
+  {
+   "say": "Everyone laughed.",
+   "shot": "crowd",
+   "action": "clap",
+   "mood": "happy"
+  },
+  {
+   "say": "I walked to the middle of the stage.",
+   "shot": "street",
+   "action": "walk",
+   "others": true
+  },
+  {
+   "say": "The music stopped. Of course.",
+   "shot": "closeup",
+   "mood": "blank"
+  },
+  {
+   "say": "But this time, I kept dancing.",
+   "shot": "me",
+   "action": "dance",
+   "mood": "smug"
+  },
+  {
+   "say": "In total silence.",
+   "shot": "alone",
+   "action": "dance",
+   "mood": "neutral",
+   "others": true,
+   "othersAction": "idle"
+  },
+  {
+   "say": "Nobody moved. Nobody breathed.",
+   "shot": "crowd",
+   "action": "idle",
+   "mood": "shocked"
+  },
+  {
+   "say": "And when I finished, the whole town clapped.",
+   "shot": "crowd",
+   "action": "clap",
+   "mood": "happy",
+   "time": "sunset"
+  },
+  {
+   "say": "They gave me the trophy for best silent dance.",
+   "shot": "me",
+   "prop": "trophy",
+   "action": "cheer",
+   "mood": "happy"
+  },
+  {
+   "say": "It's the only category.",
+   "shot": "closeup",
+   "prop": "trophy",
+   "mood": "smug"
+  },
+  {
+   "say": "I made it up. But I won it.",
+   "shot": "me",
+   "prop": "trophy",
+   "mood": "happy",
+   "action": "hold",
+   "hold": 0.8
+  }
+ ]
+}

@@ -1,0 +1,174 @@
+{
+ "id": "101-gary",
+ "caption": "in this town everyone has a dog that follows them everywhere\u2026 except me. i have gary \ud83d\udc26",
+ "hashtags": [
+  "inthistown",
+  "storytime",
+  "animation",
+  "funny",
+  "wholesome",
+  "fyp"
+ ],
+ "time": "day",
+ "beats": [
+  {
+   "say": "In this town,",
+   "shot": "town"
+  },
+  {
+   "say": "everyone has a dog that follows them everywhere.",
+   "shot": "crowd",
+   "action": "wave",
+   "prop": "dog"
+  },
+  {
+   "say": "To school. To the shop. Even to the dentist.",
+   "shot": "town",
+   "action": "walk",
+   "prop": "dog"
+  },
+  {
+   "say": "Except me.",
+   "shot": "me",
+   "mood": "blank"
+  },
+  {
+   "say": "I have a pigeon.",
+   "shot": "me",
+   "prop": "pigeon"
+  },
+  {
+   "say": "His name is Gary.",
+   "shot": "closeup",
+   "prop": "pigeon",
+   "mood": "neutral"
+  },
+  {
+   "say": "Gary does not follow me.",
+   "shot": "me",
+   "prop": "pigeon",
+   "mood": "blank"
+  },
+  {
+   "say": "I follow Gary.",
+   "shot": "street",
+   "action": "walk",
+   "prop": "pigeon"
+  },
+  {
+   "say": "Every morning at seven, Gary leaves the house.",
+   "shot": "street",
+   "action": "walk",
+   "prop": "pigeon",
+   "others": true
+  },
+  {
+   "say": "He doesn't say where he's going.",
+   "shot": "me",
+   "action": "shrug",
+   "prop": "pigeon"
+  },
+  {
+   "say": "So I just go with him.",
+   "shot": "street",
+   "action": "walk",
+   "prop": "pigeon"
+  },
+  {
+   "say": "Monday, we went to the bakery.",
+   "shot": "me",
+   "prop": "bread",
+   "mood": "happy"
+  },
+  {
+   "say": "Gary got a crumb. I got nothing.",
+   "shot": "alone",
+   "mood": "sad",
+   "action": "sad"
+  },
+  {
+   "say": "Tuesday, we stared at a fountain for three hours.",
+   "shot": "alone",
+   "mood": "blank",
+   "action": "idle"
+  },
+  {
+   "say": "Wednesday, Gary walked into the bank.",
+   "shot": "me",
+   "mood": "shocked",
+   "action": "shocked",
+   "prop": "pigeon"
+  },
+  {
+   "say": "I still don't know what he did in there.",
+   "shot": "closeup",
+   "action": "think",
+   "mood": "neutral"
+  },
+  {
+   "say": "But he came out with a key.",
+   "shot": "me",
+   "prop": "key",
+   "mood": "shocked"
+  },
+  {
+   "say": "Today, I finally asked him. Gary, what is all of this for?",
+   "shot": "me",
+   "prop": "pigeon",
+   "action": "shrug",
+   "mood": "neutral",
+   "time": "sunset"
+  },
+  {
+   "say": "Gary walked to the end of the street,",
+   "shot": "street",
+   "action": "walk",
+   "prop": "pigeon"
+  },
+  {
+   "say": "and stopped in front of a tiny red door I had never seen before.",
+   "shot": "me",
+   "mood": "shocked",
+   "prop": "pigeon"
+  },
+  {
+   "say": "He used the key.",
+   "shot": "closeup",
+   "prop": "key",
+   "mood": "blank"
+  },
+  {
+   "say": "Inside, there was a party.",
+   "shot": "crowd",
+   "action": "cheer",
+   "prop": "partyhat",
+   "time": "night"
+  },
+  {
+   "say": "Every dog in town was there. Everyone was there.",
+   "shot": "crowd",
+   "action": "dance",
+   "prop": "dog"
+  },
+  {
+   "say": "It was a surprise party. For me.",
+   "shot": "me",
+   "action": "cheer",
+   "prop": "partyhat",
+   "mood": "happy"
+  },
+  {
+   "say": "Gary planned the whole thing.",
+   "shot": "me",
+   "prop": "pigeon",
+   "mood": "happy"
+  },
+  {
+   "say": "Best pigeon in town.",
+   "shot": "closeup",
+   "prop": "pigeon",
+   "mood": "happy",
+   "hold": 0.8
+  }
+ ]
+}

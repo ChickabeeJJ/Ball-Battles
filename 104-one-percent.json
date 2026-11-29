@@ -1,0 +1,189 @@
+{
+ "id": "104-one-percent",
+ "caption": "in this town everyone's phone has full battery\u2026 except mine \ud83d\udd0b",
+ "hashtags": [
+  "inthistown",
+  "storytime",
+  "animation",
+  "funny",
+  "wholesome",
+  "fyp"
+ ],
+ "time": "day",
+ "beats": [
+  {
+   "say": "In this town,",
+   "shot": "town"
+  },
+  {
+   "say": "everyone's phone has full battery. All day. Every day.",
+   "shot": "crowd",
+   "action": "hold",
+   "prop": "phone",
+   "mood": "happy"
+  },
+  {
+   "say": "Except me.",
+   "shot": "me",
+   "mood": "blank"
+  },
+  {
+   "say": "My phone has been at one percent since twenty nineteen.",
+   "shot": "me",
+   "prop": "phone",
+   "mood": "blank"
+  },
+  {
+   "say": "It never dies.",
+   "shot": "closeup",
+   "prop": "phone",
+   "mood": "neutral"
+  },
+  {
+   "say": "It never charges.",
+   "shot": "closeup",
+   "prop": "phone",
+   "mood": "blank"
+  },
+  {
+   "say": "It just stays at one percent, watching me.",
+   "shot": "me",
+   "prop": "phone",
+   "mood": "sad"
+  },
+  {
+   "say": "I've tried everything.",
+   "shot": "me",
+   "action": "shrug"
+  },
+  {
+   "say": "New chargers. New cables.",
+   "shot": "me",
+   "prop": "key",
+   "mood": "angry"
+  },
+  {
+   "say": "I even left it in the sun, like a plant.",
+   "shot": "alone",
+   "prop": "phone",
+   "mood": "blank"
+  },
+  {
+   "say": "Nothing.",
+   "shot": "closeup",
+   "mood": "blank"
+  },
+  {
+   "say": "So I took it to the phone shop.",
+   "shot": "street",
+   "action": "walk",
+   "prop": "phone",
+   "others": true
+  },
+  {
+   "say": "The man behind the counter looked at it for a long time.",
+   "shot": "them",
+   "mood": "neutral",
+   "who": 6,
+   "prop": "phone"
+  },
+  {
+   "say": "Then he went very quiet.",
+   "shot": "them",
+   "mood": "shocked",
+   "who": 6
+  },
+  {
+   "say": "He said, this phone is not broken.",
+   "shot": "both",
+   "who": 6,
+   "otherMood": "neutral",
+   "mood": "shocked"
+  },
+  {
+   "say": "This phone is saving its energy.",
+   "shot": "them",
+   "who": 6,
+   "mood": "smug"
+  },
+  {
+   "say": "For what? I asked.",
+   "shot": "me",
+   "action": "shrug",
+   "mood": "neutral"
+  },
+  {
+   "say": "He didn't answer.",
+   "shot": "them",
+   "who": 6,
+   "mood": "blank"
+  },
+  {
+   "say": "That night, the whole town lost power.",
+   "shot": "town",
+   "action": "idle",
+   "mood": "shocked",
+   "time": "night"
+  },
+  {
+   "say": "Every light. Every TV. Every phone. Off.",
+   "shot": "crowd",
+   "action": "idle",
+   "mood": "shocked"
+  },
+  {
+   "say": "Except mine.",
+   "shot": "closeup",
+   "prop": "phone",
+   "mood": "shocked"
+  },
+  {
+   "say": "Still at one percent.",
+   "shot": "me",
+   "prop": "phone",
+   "mood": "smug"
+  },
+  {
+   "say": "So I turned on the flashlight,",
+   "shot": "me",
+   "prop": "phone",
+   "action": "point",
+   "mood": "neutral"
+  },
+  {
+   "say": "and walked everybody home. One by one.",
+   "shot": "street",
+   "action": "walk",
+   "prop": "phone",
+   "others": true
+  },
+  {
+   "say": "It took all night.",
+   "shot": "alone",
+   "prop": "phone",
+   "mood": "sad",
+   "action": "sleep"
+  },
+  {
+   "say": "In the morning, my phone said two percent.",
+   "shot": "me",
+   "prop": "phone",
+   "mood": "shocked",
+   "time": "day"
+  },
+  {
+   "say": "First time in seven years.",
+   "shot": "closeup",
+   "prop": "phone",
+   "mood": "happy"
+  },
+  {
+   "say": "I think it was proud of me.",
+   "shot": "me",
+   "prop": "phone",
+   "mood": "happy",
+   "action": "hold",
+   "hold": 0.8
+  }
+ ]
+}

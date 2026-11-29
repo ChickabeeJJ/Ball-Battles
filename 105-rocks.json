@@ -1,0 +1,176 @@
+{
+ "id": "105-rocks",
+ "caption": "in this town everyone gets ice cream when it's hot\u2026 except me \ud83e\udea8",
+ "hashtags": [
+  "inthistown",
+  "storytime",
+  "animation",
+  "funny",
+  "wholesome",
+  "fyp"
+ ],
+ "time": "day",
+ "beats": [
+  {
+   "say": "In this town,",
+   "shot": "town"
+  },
+  {
+   "say": "when it gets hot, everyone gets ice cream.",
+   "shot": "crowd",
+   "action": "cheer",
+   "prop": "icecream"
+  },
+  {
+   "say": "The ice cream truck comes down the street, and everybody runs.",
+   "shot": "town",
+   "action": "run",
+   "mood": "happy"
+  },
+  {
+   "say": "Except me.",
+   "shot": "me",
+   "mood": "blank"
+  },
+  {
+   "say": "When I get to the truck, the man gives me a rock.",
+   "shot": "both",
+   "who": 4,
+   "otherMood": "smug",
+   "mood": "blank",
+   "othersProp": "rock"
+  },
+  {
+   "say": "Just a normal rock.",
+   "shot": "closeup",
+   "prop": "rock",
+   "mood": "blank"
+  },
+  {
+   "say": "He says it's cold-ish.",
+   "shot": "them",
+   "who": 4,
+   "mood": "smug",
+   "prop": "icecream"
+  },
+  {
+   "say": "He's not wrong.",
+   "shot": "me",
+   "prop": "rock",
+   "action": "think"
+  },
+  {
+   "say": "Every summer, same thing.",
+   "shot": "alone",
+   "prop": "rock",
+   "mood": "sad",
+   "others": true,
+   "othersProp": "icecream"
+  },
+  {
+   "say": "Ice cream for everyone. Rock for me.",
+   "shot": "crowd",
+   "action": "eat",
+   "prop": "icecream"
+  },
+  {
+   "say": "I now have forty seven rocks.",
+   "shot": "me",
+   "prop": "rock",
+   "mood": "neutral"
+  },
+  {
+   "say": "I keep them in my room. I gave them names.",
+   "shot": "closeup",
+   "prop": "rock",
+   "mood": "smug"
+  },
+  {
+   "say": "This summer, I decided to find out why.",
+   "shot": "me",
+   "mood": "angry"
+  },
+  {
+   "say": "I followed the ice cream truck, all the way out of town,",
+   "shot": "street",
+   "action": "run"
+  },
+  {
+   "say": "up a hill, to a little house.",
+   "shot": "alone",
+   "action": "walk",
+   "time": "sunset"
+  },
+  {
+   "say": "Inside was the ice cream man,",
+   "shot": "them",
+   "who": 4,
+   "mood": "neutral"
+  },
+  {
+   "say": "and a giant wall, made completely of rocks.",
+   "shot": "me",
+   "mood": "shocked",
+   "action": "shocked"
+  },
+  {
+   "say": "He said, I've been building a castle.",
+   "shot": "them",
+   "who": 4,
+   "mood": "happy",
+   "prop": "rock"
+  },
+  {
+   "say": "Every rock I gave you was a test.",
+   "shot": "them",
+   "who": 4,
+   "mood": "smug"
+  },
+  {
+   "say": "You kept all of them.",
+   "shot": "both",
+   "who": 4,
+   "otherMood": "happy",
+   "mood": "shocked"
+  },
+  {
+   "say": "Nobody else would have kept them.",
+   "shot": "them",
+   "who": 4,
+   "mood": "happy"
+  },
+  {
+   "say": "Then he gave me the keys to the truck.",
+   "shot": "me",
+   "prop": "key",
+   "mood": "shocked"
+  },
+  {
+   "say": "Now I'm the ice cream man.",
+   "shot": "crowd",
+   "action": "cheer",
+   "prop": "icecream",
+   "time": "day"
+  },
+  {
+   "say": "And yes, every summer,",
+   "shot": "me",
+   "prop": "icecream",
+   "mood": "smug"
+  },
+  {
+   "say": "I still give one kid a rock.",
+   "shot": "closeup",
+   "prop": "rock",
+   "mood": "smug"
+  },
+  {
+   "say": "It's tradition.",
+   "shot": "me",
+   "prop": "rock",
+   "action": "shrug",
+   "mood": "happy",
+   "hold": 0.8
+  }
+ ]
+}
