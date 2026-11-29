@@ -73,6 +73,9 @@ jobs:
           KOKORO_MODEL: voices/kokoro-v1.0.onnx,voices/voices-v1.0.bin
           STORY_KOKORO_VOICE: ${{ vars.STORY_KOKORO_VOICE || 'am_adam:0.7+am_puck:0.3' }}
           ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+          # ElevenLabs narrator when the secret exists (otherwise the free Kokoro voice)
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          STORY_ELEVEN_VOICE: ${{ vars.STORY_ELEVEN_VOICE }}
           TIKTOK_PRIVACY: ${{ vars.TIKTOK_PRIVACY }}
         run: node tools/story/run.mjs
       - name: Record as posted

@@ -21,32 +21,50 @@ const durOf = (f) => parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_e
 // ---------------------------------------------------------------- narration, one clip per beat
 // Voice (see the voice spec in FORMAT.md): Piper en_US-john-medium, measured median F0 ~113 Hz, lifted
 // 7% to ~119 Hz (spec: 115-125 Hz), casual ~155 wpm, dry, gentle compression, no reverb, no music.
+// ElevenLabs text-to-speech (used when ELEVENLABS_API_KEY is set). Voice: STORY_ELEVEN_VOICE (a voice id).
+async function eleven(text, out) {
+  const voice = process.env.STORY_ELEVEN_VOICE || 'pNInz6obpgDQGcFmaJgB'; // "Adam" (premade)
+  const body = { text, model_id: process.env.STORY_ELEVEN_MODEL || 'eleven_multilingual_v2',
+    voice_settings: { stability: +(process.env.STORY_ELEVEN_STABILITY || 0.35), similarity_boost: 0.8, style: +(process.env.STORY_ELEVEN_STYLE || 0.45), use_speaker_boost: true, speed: +(process.env.STORY_ELEVEN_SPEED || 1.05) } };
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=mp3_44100_128`, { method: 'POST', headers: { 'xi-api-key': process.env.ELEVENLABS_API_KEY, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (res.ok) { fs.writeFileSync(out, Buffer.from(await res.arrayBuffer())); return; }
+    const msg = (await res.text()).slice(0, 300);
+    if (res.status !== 429 && res.status < 500) throw new Error(`elevenlabs: HTTP ${res.status} ${msg}`);
+    await new Promise((r) => setTimeout(r, 3000 * (attempt + 1)));
+  }
+  throw new Error('elevenlabs: gave up after retries');
+}
 const SPEED = process.env.STORY_SPEED || '0.97', PITCH = process.env.STORY_PITCH || '1.07';
 const GAP = +(process.env.STORY_BEAT_GAP || 0.3), LEAD = 0.15;
 const beats = [];
 let t = LEAD;
-story.beats.forEach((b, i) => {
+for (const [i, b] of story.beats.entries()) {
   let file = null, dur;
-  if (process.env.KOKORO_MODEL) {
-    // Kokoro, voice am_adam. Each sentence is spoken separately with a short break between, and
-    // read with exclamation-style intonation (TTS input only; captions keep the real text) for energy.
+  if (process.env.ELEVENLABS_API_KEY || process.env.KOKORO_MODEL) {
+    // Each sentence is spoken separately with a short break between (captions keep the real text).
     file = path.join(tmp, `b${i}.wav`);
     const sentences = b.say.match(/[^.!?]+[.!?]*/g).map((x) => x.trim()).filter(Boolean);
-    const parts = sentences.map((sen, j) => {
-      const raw = path.join(tmp, `b${i}_${j}_raw.wav`), clean = path.join(tmp, `b${i}_${j}.wav`);
-      const hype = sen.replace(/\.+$/, '!').replace(/,$/, '!');
-      execFileSync('python3', [path.join(ROOT, 'tools/story/kokoro_tts.py'), process.env.STORY_KOKORO_VOICE || 'am_adam:0.7+am_puck:0.3', process.env.STORY_KOKORO_SPEED || '1.1', raw], { input: hype, stdio: ['pipe', 'ignore', 'inherit'] });
-      // a little higher and younger (formants move with the pitch), and each sentence pitched slightly
-      // differently so the read isn't flat
-      const pitch = (+(process.env.STORY_KOKORO_PITCH || 1.08) * (1 + 0.035 * Math.sin(i * 2.3 + j * 1.7))).toFixed(3);
-      execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-af', `aresample=${SR},rubberband=pitch=${pitch}:pitchq=quality,silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse`, clean]);
-      return clean;
-    });
+    const parts = [];
+    for (const [j, sen] of sentences.entries()) {
+      const raw = path.join(tmp, `b${i}_${j}_raw`), clean = path.join(tmp, `b${i}_${j}.wav`);
+      let af = `aresample=${SR}`;
+      if (process.env.ELEVENLABS_API_KEY) await eleven(sen, raw + '.mp3');
+      else {
+        const hype = sen.replace(/\.+$/, '!').replace(/,$/, '!');
+        execFileSync('python3', [path.join(ROOT, 'tools/story/kokoro_tts.py'), process.env.STORY_KOKORO_VOICE || 'am_adam:0.7+am_puck:0.3', process.env.STORY_KOKORO_SPEED || '1.1', raw + '.wav'], { input: hype, stdio: ['pipe', 'ignore', 'inherit'] });
+        const pitch = (+(process.env.STORY_KOKORO_PITCH || 1.08) * (1 + 0.035 * Math.sin(i * 2.3 + j * 1.7))).toFixed(3);
+        af += `,rubberband=pitch=${pitch}:pitchq=quality`;
+      }
+      const src = fs.existsSync(raw + '.mp3') ? raw + '.mp3' : raw + '.wav';
+      execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', src, '-af', `${af},silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse`, '-ac', '1', clean]);
+      parts.push(clean);
+    }
     const SENT_GAP = +(process.env.STORY_SENTENCE_GAP || 0.32);
     const inputs = parts.flatMap((f) => ['-i', f]);
     const chain = parts.map((_, j) => j < parts.length - 1 ? `[${j}:a]apad=pad_dur=${SENT_GAP}[p${j}]` : `[${j}:a]anull[p${j}]`).join(';');
     execFileSync('ffmpeg', ['-v', 'error', '-y', ...inputs, '-filter_complex',
-      `${chain};${parts.map((_, j) => `[p${j}]`).join('')}concat=n=${parts.length}:v=0:a=1,highpass=f=70,equalizer=f=3000:t=q:w=1.2:g=2.5,acompressor=threshold=0.2:ratio=2.5:attack=8:release=120[o]`, '-map', '[o]', file]);
+      `${chain};${parts.map((_, j) => `[p${j}]`).join('')}concat=n=${parts.length}:v=0:a=1,highpass=f=70,acompressor=threshold=0.2:ratio=2.5:attack=8:release=120[o]`, '-map', '[o]', file]);
     dur = durOf(file);
   } else if (process.env.PIPER_MODEL) {
     const raw = path.join(tmp, `b${i}_raw.wav`); file = path.join(tmp, `b${i}.wav`);
@@ -63,7 +81,7 @@ story.beats.forEach((b, i) => {
   const hold = b.hold || 0; // optional extra beat of silence for a punchline
   beats.push({ start: t, speechEnd: t + dur, end: t + dur + GAP + hold, file, say: b.say });
   t += dur + GAP + hold;
-});
+}
 const TOTAL = t + 0.9;
 beats[beats.length - 1].end = TOTAL;
 // word timing inside each clip, weighted by word length (+ a little for punctuation pauses)
