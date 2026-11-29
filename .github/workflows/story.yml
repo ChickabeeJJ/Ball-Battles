@@ -5,10 +5,10 @@ on:
   push:
     branches: [story-go] # push here to test: dry run, unless the commit message contains [post]
   schedule:
-    - cron: '40 11,23 * * *' # pre-render the next story (written by the trend task ~25 min earlier)
-    # post: 7:07pm and 7:07am US Eastern (TikTok's evening and morning peaks), 8:07pm / 8:07am Singapore.
-    # Checked every 30 min for the first 3 hours of each slot, so a late or skipped schedule only delays it.
-    - cron: '7,37 0-2,12-14 * * *'
+    # Two posts a day at TikTok's busiest US times: 00:07 and 12:07 UTC (7:07pm / 7:07am US Eastern,
+    # 8:07am / 8:07pm Singapore). The trend writer adds a story ~55 min before; these runs render it
+    # ahead and hand it to Zernio with the exact posting time (late runs still post, up to 90 min late).
+    - cron: '7,37 11-13,23,0-1 * * *'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -40,9 +40,28 @@ jobs:
       - name: Is a post due?
         id: due
         run: |
-          if [ "${{ github.event_name }}" != "schedule" ] || [ "${{ github.event.schedule }}" = "40 11,23 * * *" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
-          KEY=$(python3 -c "import datetime as d; n=d.datetime.now(d.timezone.utc); print(f'{n:%Y-%m-%d}#{0 if n.hour < 12 else 12:02d}')")
-          if jq -e --arg k "$KEY" 'any(.[]; .slot == $k)' queue/posted.json >/dev/null 2>&1; then echo "already posted $KEY"; echo "go=false" >> "$GITHUB_OUTPUT"; else echo "go=true" >> "$GITHUB_OUTPUT"; echo "slot=$KEY" >> "$GITHUB_OUTPUT"; fi
+          if [ "${{ github.event_name }}" != "schedule" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import datetime as d, json, os, re, sys
+          now = d.datetime.now(d.timezone.utc)
+          try: posted = json.load(open('queue/posted.json'))
+          except Exception: posted = []
+          done = {p.get('slot') for p in posted}; ids = {p.get('id') for p in posted}
+          fresh = False
+          for f in os.listdir('queue'):
+              if re.match(r'^\d.*\.json$', f) and f[:-5] not in ids:
+                  try: fresh = fresh or 'trend' in json.load(open('queue/' + f))
+                  except Exception: pass
+          for day in (-1, 0, 1):
+              for h in (0, 12):
+                  t = (now + d.timedelta(days=day)).replace(hour=h, minute=7, second=0, microsecond=0)
+                  key, ahead = f"{t:%Y-%m-%d}#{h:02d}", (t - now).total_seconds()
+                  if key in done or not (-90 * 60 <= ahead <= 3600): continue
+                  # wait for today's trend story unless the slot is under 25 minutes away (then use a backup)
+                  if not fresh and ahead > 25 * 60: print("go=false"); print(f"waiting for the trend story for {key}", file=sys.stderr); sys.exit()
+                  print("go=true"); print(f"slot={key}"); print(f"at={t:%Y-%m-%dT%H:%M:%S}"); print(f"{key}, fresh story: {fresh}", file=sys.stderr); sys.exit()
+          print("go=false")
+          PY
 
       - uses: actions/setup-node@v4
         if: steps.due.outputs.go == 'true'
@@ -89,7 +108,8 @@ jobs:
           STORY_DIR: queue
           READY_DIR: ready
           DUE_SLOT: ${{ steps.due.outputs.slot }}
-          MODE: ${{ github.event.schedule == '40 11,23 * * *' && 'prerender' || 'post' }}
+          MODE: post
+          AT: ${{ steps.due.outputs.at }}
           STORY: ${{ inputs.story }}
           DRY_RUN: ${{ ((github.event_name == 'workflow_dispatch' && inputs.dry_run) || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[post]'))) && '1' || '' }}
           PIPER_MODEL: voices/voice.onnx

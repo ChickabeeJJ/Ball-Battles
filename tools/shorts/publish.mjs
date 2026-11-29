@@ -128,7 +128,8 @@ export async function zernio(file, md, platforms) {
     content: platforms.includes('tiktok') ? md.caption : md.description,
     mediaItems: [{ type: 'video', url: pre.publicUrl, mimeType: 'video/mp4' }],
     platforms: targets,
-    publishNow: true,
+    // post at an exact time when md.at is set (Zernio publishes it itself; a time already passed posts now)
+    ...(md.at ? { scheduledFor: md.at, timezone: 'UTC' } : { publishNow: true }),
     title: md.title, tags: md.tags, visibility: env.YT_PRIVACY || 'public',
   };
   if (platforms.includes('tiktok')) body.tiktokSettings = {
@@ -140,8 +141,8 @@ export async function zernio(file, md, platforms) {
   return { id: post._id || post.id, status: post.status, platforms: (post.platforms || []).map((p) => `${p.platform}:${p.status}`) };
 }
 
-export async function publish(spec, file) {
-  const md = Object.assign(metadata(spec), { key: 'ballbattles-' + spec.slotKey + '-' + spec.ids.join('-') });
+export async function publish(spec, file, opts = {}) {
+  const md = Object.assign(metadata(spec), { key: 'ballbattles-' + spec.slotKey + '-' + spec.ids.join('-'), at: opts.at || null });
   const route = {
     youtube: env.YT_REFRESH_TOKEN ? 'direct' : env.ZERNIO_API_KEY ? 'zernio' : env.UPLOADPOST_API_KEY ? 'uploadpost' : 'off',
     tiktok: env.TIKTOK_REFRESH_TOKEN ? 'direct' : env.ZERNIO_API_KEY ? 'zernio' : env.UPLOADPOST_API_KEY ? 'uploadpost' : 'off',

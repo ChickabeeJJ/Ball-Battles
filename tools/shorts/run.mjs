@@ -19,7 +19,10 @@ fs.mkdirSync(OUT, { recursive: true });
 // Ball progression state lives on the 'shorts-state' branch; the workflow copies it in and out.
 const STATE = process.env.STATE_FILE || path.join(OUT, 'state.json');
 const prev = fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE, 'utf8')) : null;
-const { spec, state } = pick(slot, prev);
+let picked;
+try { picked = pick(slot, prev); }
+catch (e) { if (e.finished) { console.log('::warning::Every matchup has had its video. Nothing to post.'); process.exit(0); } throw e; }
+const { spec, state } = picked;
 fs.writeFileSync(path.join(OUT, 'spec.json'), JSON.stringify(spec, null, 2));
 console.log(`pool: first ${spec.pool} balls${spec.skipped.length ? ' | skipped (no watchable fight): ' + spec.skipped.join(', ') : ''}`);
 console.log(`slot ${slot}: ${spec.title} | ${spec.mode} on ${spec.mapName} | seed ${spec.seed} | ${spec.winnerName} wins`);
@@ -27,8 +30,10 @@ console.log(`slot ${slot}: ${spec.title} | ${spec.mode} on ${spec.mapName} | see
 const video = path.join(OUT, 'short.mp4');
 execFileSync('node', [path.join(here, 'record.mjs'), path.join(OUT, 'spec.json'), video], { stdio: 'inherit' });
 
-const result = await publish(spec, video);
+// AT (UTC, e.g. 2026-11-30T16:07:00): Zernio posts it at exactly that time
+const result = await publish(spec, video, { at: process.env.AT || null });
+if (process.env.AT) console.log('scheduled on Zernio for', process.env.AT, 'UTC');
 fs.writeFileSync(path.join(OUT, 'result.json'), JSON.stringify(Object.assign({ slot, spec }, result), null, 2));
 if (result.errors && result.errors.length) process.exit(1);
 // only advance the progression after a real, successful post
-if (!process.env.DRY_RUN) fs.writeFileSync(path.join(OUT, 'state-next.json'), JSON.stringify(Object.assign(state, { last: { slot, title: spec.title, at: new Date().toISOString() } }), null, 2));
+if (!process.env.DRY_RUN) fs.writeFileSync(path.join(OUT, 'state-next.json'), JSON.stringify(Object.assign(state, { last: { slot, title: spec.title, at: new Date().toISOString(), postAt: process.env.AT || null }, scheduled: [...((prev && prev.scheduled) || []), slot].slice(-60) }), null, 2));

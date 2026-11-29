@@ -5,8 +5,9 @@ name: Shorts (YouTube + TikTok)
 # its saved state lives on the 'shorts-state' branch. Setup: docs/SHORTS.md
 on:
   schedule:
-    # Checks every 30 minutes and posts once per 6-hour slot (01, 07, 13, 19 UTC), so a late or
-    # skipped GitHub schedule only delays a video instead of losing it.
+    # Every 30 min: render the next slot's video up to 3 hours ahead and hand it to Zernio with the
+    # exact posting time, so GitHub running late can't make a post late. 6 Shorts a day at the busiest
+    # US viewing times: 01:07 13:07 16:07 19:07 21:07 23:07 UTC (9:07am 9:07pm 12:07am 3:07am 5:07am 7:07am Singapore).
     - cron: '7,37 * * * *'
   workflow_dispatch:
     inputs:
@@ -14,6 +15,9 @@ on:
         description: 'Render only, do not post'
         type: boolean
         default: true
+      at:
+        description: 'Optional UTC time to post at, e.g. 2026-12-01T16:07:00 (Zernio schedules it)'
+        required: false
       slot:
         description: 'Optional slot key (any text) to re-make a specific video; blank = date + hour'
         required: false
@@ -43,14 +47,30 @@ jobs:
 
       - name: Is a video due?
         id: due
-        env:
-          SLOT_IN: ${{ inputs.slot }}
         run: |
           if [ "${{ github.event_name }}" != "schedule" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
-          KEY=$(python3 -c "import datetime as d; n=d.datetime.now(d.timezone.utc); hs=[x for x in (1,7,13,19) if x<=n.hour]; t=n if hs else n-d.timedelta(days=1); h=hs[-1] if hs else 19; print(f'{t:%Y-%m-%d}#{h:02d}')")
-          LAST=$(jq -r '.last.slot // ""' shorts-out/state.json 2>/dev/null || true)
-          echo "slot $KEY, last posted $LAST"
-          if [ "$LAST" = "$KEY" ]; then echo "go=false" >> "$GITHUB_OUTPUT"; else echo "go=true" >> "$GITHUB_OUTPUT"; echo "slot=$KEY" >> "$GITHUB_OUTPUT"; fi
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import datetime as d, json, os
+          # 6 Shorts a day at peak US viewing times (UTC): 8am, 11am, 2pm, 4pm, 6pm, 8pm US Eastern
+          SLOTS = [13, 16, 19, 21, 23, 1]
+          now = d.datetime.now(d.timezone.utc)
+          try: st = json.load(open('shorts-out/state.json'))
+          except Exception: st = {}
+          done = set(st.get('scheduled', [])) | {(st.get('last') or {}).get('slot')}
+          cands = []
+          for day in (-1, 0, 1):
+              for h in SLOTS:
+                  t = (now + d.timedelta(days=day)).replace(hour=h, minute=7, second=0, microsecond=0)
+                  # render up to 3h ahead and let Zernio post it on time; catch up if a run was missed (up to 90 min late)
+                  if -90 * 60 <= (t - now).total_seconds() <= 3 * 3600:
+                      cands.append((t, f"{t:%Y-%m-%d}#{h:02d}"))
+          for t, key in sorted(cands):
+              if key not in done:
+                  print("go=true"); print(f"slot={key}"); print(f"at={t:%Y-%m-%dT%H:%M:%S}")
+                  import sys; print(f"next: {key} at {t:%H:%M} UTC", file=sys.stderr); break
+          else:
+              print("go=false")
+          PY
 
       - uses: actions/setup-node@v4
         if: steps.due.outputs.go == 'true'
@@ -86,6 +106,7 @@ jobs:
           # one video per schedule line per day; re-runs of a failed job make the identical video
           SLOT: ${{ inputs.slot }}
           DUE_SLOT: ${{ steps.due.outputs.slot }}
+          AT: ${{ steps.due.outputs.at || inputs.at }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
           # TikTok is off until the 'In this town' story videos are ready (YouTube gets the ball battles)
           PUBLISH_TIKTOK: 'off'

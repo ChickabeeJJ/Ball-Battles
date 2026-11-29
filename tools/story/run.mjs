@@ -36,10 +36,10 @@ if (MODE === 'prerender') {
 
 const tags = story.hashtags || ['inthistown', 'storytime', 'animation', 'fyp'];
 const caption = `${story.caption} ${tags.map((t) => '#' + t).join(' ')}`.slice(0, 2200);
-const md = { caption, title: story.caption.slice(0, 90), description: caption, tags, key: 'story-' + story.id, ai: true };
+const md = { caption, title: story.caption.slice(0, 90), description: caption, tags, key: 'story-' + story.id, ai: true, at: process.env.AT || null };
 console.log('caption:', caption);
 if (process.env.DRY_RUN) { console.log('dry run: not posting'); process.exit(0); }
 const res = await zernio(video, md, ['tiktok']);
-console.log('zernio:tiktok ok', JSON.stringify(res));
+console.log('zernio:tiktok ok', JSON.stringify(res), process.env.AT ? 'scheduled for ' + process.env.AT + ' UTC' : '');
 posted.push({ id: story.id, at: new Date().toISOString(), post: res.id, slot: process.env.DUE_SLOT || null });
 fs.writeFileSync(path.join(OUT, 'posted.json'), JSON.stringify(posted, null, 1));
