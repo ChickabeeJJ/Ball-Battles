@@ -10,19 +10,42 @@ import fs from 'node:fs';
 const env = process.env;
 const DRY = !!env.DRY_RUN;
 
+// Title templates: a different one every video (run.mjs picks the index and avoids recent ones).
+// Never gives away the winner.
+export const TITLES = [
+  (A, B) => `${A} vs ${B} | Who wins? 🤔`,
+  (A, B) => `Can ${A} beat ${B}? 👀`,
+  (A, B) => `${A} or ${B}? Place your bets ⚔️`,
+  (A, B) => `${A} vs ${B}... this one got close 😳`,
+  (A, B) => `Nobody expected this ${A} vs ${B} ending 😱`,
+  (A, B) => `${B} thought it could beat ${A}...`,
+  (A, B) => `Is ${A} stronger than ${B}? 🧐`,
+  (A, B) => `${A} vs ${B}: call it before the end!`,
+  (A, B) => `The ${A} vs ${B} matchup nobody asked for 💀`,
+  (A, B) => `I made ${A} fight ${B} 🔥`,
+  (A, B) => `${A} vs ${B} but only one survives`,
+  (A, B) => `Ball battle: ${A} vs ${B} 🏆`,
+  (A, B) => `${A} just met ${B}... uh oh`,
+  (A, B) => `Who's taking this one, ${A} or ${B}?`,
+  (A, B) => `${A} vs ${B} (wait for the ending)`,
+  (A, B) => `${A} against ${B}? Easy... right? 😬`,
+];
+const DESC_HOOKS = ['Comment who you picked before the end!', 'Did you call it? Tell me in the comments.', 'Which ball should fight next? Comment below!', 'Pause now and make your pick.', 'Be honest, did you guess right?'];
 export function metadata(spec) {
   const tags = ['shorts', 'ballbattles', 'ballvsball', 'satisfying', 'simulation', 'gaming', 'whowins'];
-  const title = `${spec.title.slice(0, 72)} | Who wins? #shorts`;
+  const [A, B] = spec.names;
+  const i = Number.isInteger(spec.titleIdx) ? spec.titleIdx : [...(spec.slotKey || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % TITLES.length;
+  const title = `${TITLES[i % TITLES.length](A, B).slice(0, 88)} #shorts`;
   const game = env.GAME_URL || 'https://ballvsball.vercel.app';
   const description = [
-    `${spec.hook} ${spec.names.join(' vs ')} on the ${spec.mapName} map.`,
-    'Comment who you picked before the end!',
+    `${A} vs ${B} on the ${spec.mapName} map.`,
+    DESC_HOOKS[(i + (spec.seed || 0)) % DESC_HOOKS.length],
     '',
     `Play Ball Vs Ball free in your browser: ${game}`,
     '',
     tags.map((t) => '#' + t).join(' '),
   ].join('\n');
-  const caption = `${spec.title} - ${spec.hook.toLowerCase()} Comment your pick! Play free: ${game.replace(/^https?:\/\//, '')} ${tags.filter((t) => t !== 'shorts').map((t) => '#' + t).join(' ')} #fyp`.slice(0, 2200);
+  const caption = `${TITLES[i % TITLES.length](A, B)} Play free: ${game.replace(/^https?:\/\//, '')} ${tags.filter((t) => t !== 'shorts').map((t) => '#' + t).join(' ')} #fyp`.slice(0, 2200);
   return { title, description, caption, tags };
 }
 
