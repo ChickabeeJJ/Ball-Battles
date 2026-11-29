@@ -30,9 +30,12 @@ Per beat (all optional except `say`):
 - `others` (true/false): show the crowd in the background of `me` / `alone` / `street`; `othersAction`, `othersProp`, `otherMood`
 - `time`: `day` `sunset` `night` (carries over to later beats) · `weather`: `rain` `snow` or `null`
 - `hold`: extra seconds of silence after the line (use on the punchline)
+- `fx`: `bang` (white flash, explosion sound, the animal beside me bursts into feathers) · `petGone`: true (animal no longer shown)
+- `set`: `fountain` (with shot `alone`: me facing the town fountain) · `outfit`: `kfc` (red-and-white striped shirt on `them`/`both`)
 
-Writing rules: deadpan, absurd, clean (no sexual, violent, drug or mean content; nothing about real people
-or brands). Each video is a full story of about one minute with a real ending:
+Writing rules: deadpan, absurd, built on a current meme/brainrot trend when one fits (e.g. Gary the pigeon riffs on
+the "one little pigeon... the rest got shot by KFC" song). Dark cartoon jokes are OK (Gary's KFC ending); nothing
+sexual, no slurs or insults, no real private people, nothing gory. Brand names only as the punchline of a meme. Each video is a full story of about one minute with a real ending:
 1. Setup (4-5 beats): "In this town," / everyone has X (2-3 examples) / "Except me." / my weird version.
 2. How it goes for me (5-7 beats), getting sillier.
 3. I try to change it, or find out why (6-8 beats).
@@ -41,5 +44,5 @@ or brands). Each video is a full story of about one minute with a real ending:
 Write numbers as words. One short sentence or phrase per beat. Vary the shots; use `closeup` for reactions.
 
 ## Voice (narrator only, no music)
-Piper `en_US-john-medium`: measured median F0 ~113 Hz (p10-p90 101-130 Hz), lifted 5% with formant-preserving
-pitch shift to ~119 Hz, ~150 words per minute, calm, deadpan, dry (no reverb), gentle compression, mono 48 kHz.
+Piper `en_US-john-medium`: measured median F0 ~113 Hz (p10-p90 101-130 Hz), lifted 7% with formant-preserving
+pitch shift to ~119 Hz, ~155 words per minute, calm, deadpan, dry (no reverb), gentle compression, mono 48 kHz.
