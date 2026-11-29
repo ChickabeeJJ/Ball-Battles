@@ -71,7 +71,7 @@ jobs:
           PIPER_MODEL: voices/voice.onnx
           STORY_VOICE: voices/story.onnx
           KOKORO_MODEL: voices/kokoro-v1.0.onnx,voices/voices-v1.0.bin
-          STORY_KOKORO_VOICE: ${{ vars.STORY_KOKORO_VOICE || 'am_michael' }}
+          STORY_KOKORO_VOICE: ${{ vars.STORY_KOKORO_VOICE || 'am_adam' }}
           ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
           TIKTOK_PRIVACY: ${{ vars.TIKTOK_PRIVACY }}
         run: node tools/story/run.mjs

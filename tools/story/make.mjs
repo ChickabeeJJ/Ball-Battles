@@ -22,15 +22,28 @@ const durOf = (f) => parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_e
 // Voice (see the voice spec in FORMAT.md): Piper en_US-john-medium, measured median F0 ~113 Hz, lifted
 // 7% to ~119 Hz (spec: 115-125 Hz), casual ~155 wpm, dry, gentle compression, no reverb, no music.
 const SPEED = process.env.STORY_SPEED || '0.97', PITCH = process.env.STORY_PITCH || '1.07';
-const GAP = 0.16, LEAD = 0.15;
+const GAP = +(process.env.STORY_BEAT_GAP || 0.3), LEAD = 0.15;
 const beats = [];
 let t = LEAD;
 story.beats.forEach((b, i) => {
   let file = null, dur;
-  if (process.env.KOKORO_MODEL) { // Kokoro: natural voice, no pitch shifting needed
-    const raw = path.join(tmp, `b${i}_raw.wav`); file = path.join(tmp, `b${i}.wav`);
-    execFileSync('python3', [path.join(ROOT, 'tools/story/kokoro_tts.py'), process.env.STORY_KOKORO_VOICE || 'am_michael', process.env.STORY_KOKORO_SPEED || '1.0', raw], { input: b.say, stdio: ['pipe', 'ignore', 'inherit'] });
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-af', `aresample=${SR},silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,highpass=f=70,acompressor=threshold=0.25:ratio=2:attack=10:release=150`, file]);
+  if (process.env.KOKORO_MODEL) {
+    // Kokoro, voice am_adam. Each sentence is spoken separately with a short break between, and
+    // read with exclamation-style intonation (TTS input only; captions keep the real text) for energy.
+    file = path.join(tmp, `b${i}.wav`);
+    const sentences = b.say.match(/[^.!?]+[.!?]*/g).map((x) => x.trim()).filter(Boolean);
+    const parts = sentences.map((sen, j) => {
+      const raw = path.join(tmp, `b${i}_${j}_raw.wav`), clean = path.join(tmp, `b${i}_${j}.wav`);
+      const hype = sen.replace(/\.+$/, '!').replace(/,$/, '!');
+      execFileSync('python3', [path.join(ROOT, 'tools/story/kokoro_tts.py'), process.env.STORY_KOKORO_VOICE || 'am_adam', process.env.STORY_KOKORO_SPEED || '1.0', raw], { input: hype, stdio: ['pipe', 'ignore', 'inherit'] });
+      execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-af', `aresample=${SR},silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse`, clean]);
+      return clean;
+    });
+    const SENT_GAP = +(process.env.STORY_SENTENCE_GAP || 0.32);
+    const inputs = parts.flatMap((f) => ['-i', f]);
+    const chain = parts.map((_, j) => j < parts.length - 1 ? `[${j}:a]apad=pad_dur=${SENT_GAP}[p${j}]` : `[${j}:a]anull[p${j}]`).join(';');
+    execFileSync('ffmpeg', ['-v', 'error', '-y', ...inputs, '-filter_complex',
+      `${chain};${parts.map((_, j) => `[p${j}]`).join('')}concat=n=${parts.length}:v=0:a=1,highpass=f=70,equalizer=f=3000:t=q:w=1.2:g=2.5,acompressor=threshold=0.2:ratio=2.5:attack=8:release=120[o]`, '-map', '[o]', file]);
     dur = durOf(file);
   } else if (process.env.PIPER_MODEL) {
     const raw = path.join(tmp, `b${i}_raw.wav`); file = path.join(tmp, `b${i}.wav`);
