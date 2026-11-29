@@ -1,12 +1,12 @@
 name: TikTok story (daily)
 
-# Posts one ~1 minute "In this town..." story video to TikTok every 12 hours (11:07 and 23:07 UTC). Stories queue on the 'stories' branch (format: tools/story/FORMAT.md).
+# Posts one ~1 minute "In this town..." story video to TikTok every 12 hours (00:07 and 12:07 UTC). Stories queue on the 'stories' branch (format: tools/story/FORMAT.md).
 on:
   push:
     branches: [story-go] # push here to test: dry run, unless the commit message contains [post]
   schedule:
-    - cron: '40 10,22 * * *' # pre-render the next story (written by the trend task at :00)
-    - cron: '7 11,23 * * *'  # post it: every 12 hours, 7:07am and 7:07pm Singapore
+    - cron: '40 11,23 * * *' # pre-render the next story (written by the trend task ~25 min earlier)
+    - cron: '7 0,12 * * *'   # post: 7:07pm and 7:07am US Eastern (TikTok's evening and morning peaks), 8:07pm / 8:07am Singapore
   workflow_dispatch:
     inputs:
       dry_run:
@@ -72,7 +72,7 @@ jobs:
         env:
           STORY_DIR: queue
           READY_DIR: ready
-          MODE: ${{ github.event.schedule == '40 10,22 * * *' && 'prerender' || 'post' }}
+          MODE: ${{ github.event.schedule == '40 11,23 * * *' && 'prerender' || 'post' }}
           STORY: ${{ inputs.story }}
           DRY_RUN: ${{ ((github.event_name == 'workflow_dispatch' && inputs.dry_run) || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[post]'))) && '1' || '' }}
           PIPER_MODEL: voices/voice.onnx
