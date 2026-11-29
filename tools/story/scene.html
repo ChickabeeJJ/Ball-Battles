@@ -201,8 +201,8 @@ function renderGL(glows) {
 
 // ------------------------------------------------------------------ faces (mood textures)
 const faceCache = {};
-function faceTex(skin, mood) {
-  const key = skin + mood; if (faceCache[key]) return faceCache[key];
+function faceTex(skin, mood, lashes) {
+  const key = skin + mood + (lashes ? 'L' : ''); if (faceCache[key]) return faceCache[key];
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
   x.fillStyle = skin; x.fillRect(0, 0, 128, 128);
   const ink = '#1b1b22';
@@ -240,6 +240,7 @@ function faceTex(skin, mood) {
     default: // neutral
       eye(42, 58); eye(86, 58); brows(40); x.lineWidth = 5; line(52, 92, 76, 92);
   }
+  if (lashes) { x.strokeStyle = ink; x.lineWidth = 4; for (const ex of [42, 86]) for (const dx of [-8, 0, 8]) { x.beginPath(); x.moveTo(ex + dx * .8, 46); x.lineTo(ex + dx * 1.3, 38); x.stroke(); } x.fillStyle = 'rgba(255,120,140,.35)'; x.beginPath(); x.ellipse(30, 80, 9, 6, 0, 0, 7); x.ellipse(98, 80, 9, 6, 0, 0, 7); x.fill(); }
   return (faceCache[key] = c);
 }
 
@@ -377,7 +378,7 @@ function pushChar(ch, t) {
   put(V(.71, sh, 0), RL, V(0, -.86, 0), V(.19, .06, .21), L.skin);
   put(V(-.71, sh, 0), RR, V(0, -.86, 0), V(.19, .06, .21), L.skin);
   const RH = mm(Ry(o.headYaw), Rx(o.head)), neck = V(0, hip + .97, 0);
-  put(neck, RH, V(0, .38, 0), PART.head, L.skin, { tex: faceTex(L.skin, ch.mood || 'neutral') });
+  put(neck, RH, V(0, .38, 0), PART.head, L.skin, { tex: faceTex(L.skin, ch.mood || 'neutral', L.lashes) });
   if (L.hair && !L.hat) { // head spans y .02-.74, face on +z at .36
     const hc = L.hair, st = L.style || 'short';
     put(neck, RH, V(0, .78, 0), V(.39, st === 'curly' ? .11 : .07, .39), hc);           // top
@@ -672,7 +673,8 @@ function shot(b, t, dur) {
   const others = b.others !== undefined ? b.others : (b.shot === 'crowd' || b.shot === 'town');
   const act = b.action, prop = b.prop, mood = b.mood;
   const mine = (o) => Object.assign({ look: ME, x: 0, z: 0, yaw: 0, action: act || (prop ? 'hold' : 'idle'), mood: mood || 'neutral', prop: PROPS[prop] || (!HATS[prop] && !PETS[prop] && prop) ? prop : null, hat: HATS[prop] ? prop : null, pet: PETS[prop] ? prop : null, ph: 0 }, o);
-  const npc = (i, o) => Object.assign({ x: 0, z: 0, yaw: 0, look: b.outfit && OUTFITS[b.outfit] ? Object.assign({}, n[i % n.length], OUTFITS[b.outfit]) : n[i % n.length], ph: cast.ph[i % 12], action: act || 'cheer', mood: mood || 'happy', prop: PROPS[prop] ? prop : null, hat: HATS[prop] ? prop : null, pet: PETS[prop] ? prop : null }, o);
+  const lookOf = (i) => { let L = n[i % n.length]; if (b.gender === 'f') L = Object.assign({}, L, { style: 'long', hat: null, lashes: true, hair: L.hair === '#e8e8e8' ? '#5a3a1a' : L.hair }); if (b.gender === 'm') L = Object.assign({}, L, { style: L.style === 'long' ? 'short' : L.style, lashes: false }); return b.outfit && OUTFITS[b.outfit] ? Object.assign({}, L, OUTFITS[b.outfit]) : L; };
+  const npc = (i, o) => Object.assign({ x: 0, z: 0, yaw: 0, look: lookOf(i), ph: cast.ph[i % 12], action: act || 'cheer', mood: mood || 'happy', prop: PROPS[prop] ? prop : null, hat: HATS[prop] ? prop : null, pet: PETS[prop] ? prop : null }, o);
   const push = Math.sin(k * Math.PI / 2);
   switch (b.shot) {
     case 'town': {

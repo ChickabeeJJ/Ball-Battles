@@ -63,7 +63,7 @@ async function narrate() {
         // CapCut-style pitch-up: resample (formants move up too, like sped-up audio), then stretch back to the
         // original speed with atempo (clean on speech, unlike the raspier phase-vocoder pitch shift).
         // Each sentence gets a slightly different pitch and pace so the read never goes flat.
-        const vary = 1 + 0.035 * Math.sin(i * 2.3 + j * 1.7), pf = +VOICE_PITCH * vary, pace = ENGINE === 'kokoro' ? 1 + 0.05 * Math.sin(i * 1.3 + j * 2.9) : 1;
+        const vary = 1 + 0.035 * Math.sin(i * 2.3 + j * 1.7), pf = +(process.env.STORY_VOICE_PITCH || (ENGINE === 'kokoro' ? 1.36 : 1.3)) * vary, pace = ENGINE === 'kokoro' ? 1 + 0.05 * Math.sin(i * 1.3 + j * 2.9) : 1;
         execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', src, '-af', `aresample=${SR},asetrate=${Math.round(SR * pf)},aresample=${SR},atempo=${(pace / pf).toFixed(4)},silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse`, '-ac', '1', clean]);
         parts.push(clean);
       }

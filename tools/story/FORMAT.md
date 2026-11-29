@@ -33,6 +33,7 @@ Per beat (all optional except `say`):
 - `hold`: extra seconds of silence after the line (use on the punchline)
 - `fx`: `bang` (white flash, explosion sound, the animal beside me bursts into feathers) · `petGone`: true (animal no longer shown)
 - `place` (story-level default, or per beat; carries over): `street` (default) `park` `beach` `party` (string lights, DJ booth, confetti) `shop` (striped awning; `sign`: the shop's name, e.g. "BAKERY", no logos) `school` `city` (skyscrapers, cars, billboards) `forest` `snow` (snowmen, snowfall) and indoors `bedroom` (bed, desk, laptop; `sign` = poster text) `gym` (`sign` = wall slogan) `supermarket` (shelves, checkout; `sign`). Indoors, use me/closeup/them/both/crowd shots (not town/street). Pick places that fit the story and change place when the story moves.
+- `gender`: `f` or `m` for the other person in `them`/`both` (f = long hair and lashes). Always match real characters' genders.
 - `set`: `fountain` (with shot `alone`: me facing the town fountain) · `outfit`: `kfc` (red-and-white striped shirt on `them`/`both`)
 
 Writing rules: deadpan, absurd, built on a current meme/brainrot trend when one fits (e.g. Gary the pigeon riffs on
