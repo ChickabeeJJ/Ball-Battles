@@ -3,6 +3,8 @@ name: TikTok story (daily)
 # Posts one "In this town..." story video to TikTok every day at 23:07 UTC (7:07am Singapore,
 # 6:07pm US East). Stories queue on the 'stories' branch (format: tools/story/FORMAT.md).
 on:
+  push:
+    branches: [story-go] # push here to test: dry run, unless the commit message contains [post]
   schedule:
     - cron: '7 23 * * *'
   workflow_dispatch:
@@ -55,7 +57,7 @@ jobs:
         env:
           STORY_DIR: queue
           STORY: ${{ inputs.story }}
-          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          DRY_RUN: ${{ ((github.event_name == 'workflow_dispatch' && inputs.dry_run) || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[post]'))) && '1' || '' }}
           PIPER_MODEL: voices/voice.onnx
           ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
           TIKTOK_PRIVACY: ${{ vars.TIKTOK_PRIVACY }}
@@ -71,12 +73,12 @@ jobs:
             cd - >/dev/null; sleep 5
           done
       - name: Ball narrator sample (manual runs)
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'schedule'
         env:
           PIPER_MODEL: voices/voice.onnx
         run: node tools/shorts/narrator.mjs Fibonacci Axe story-out/ball
       - name: Save preview (manual runs) to the 'story-preview' branch
-        if: github.event_name == 'workflow_dispatch' && hashFiles('story-out/story.mp4') != ''
+        if: github.event_name != 'schedule' && hashFiles('story-out/story.mp4') != ''
         run: |
           D=$(mktemp -d); cp story-out/story.mp4 "$D/"; cp story-out/ball/ball-narrator-sample.mp3 "$D/" 2>/dev/null || true
           cd "$D" && git init -q -b story-preview && git config user.name bot && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
