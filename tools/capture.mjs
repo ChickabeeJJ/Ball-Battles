@@ -1,4 +1,4 @@
-// Records the two CrazyGames preview videos (landscape 1920x1080, portrait 1080x1620)
+// Records the two preview videos (landscape 1920x1080, portrait 1080x1620)
 // from real gameplay at 1x speed, opening on the static cover frame. No audio.
 // Usage: npx http-server -p 8080 . &  then  node tools/capture.mjs
 import { chromium } from 'playwright';

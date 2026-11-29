@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Create a self-contained local web bundle for Capacitor without changing the CrazyGames web build.
+# Create a self-contained local web bundle for Capacitor.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -9,25 +9,6 @@ mkdir -p www
 cp index.html www/index.html
 cp privacy-policy.html www/privacy-policy.html
 cp -R css fonts js lib music www/
-
-# The CrazyGames SDK is only for the browser-hosted CrazyGames build.
-# The game already handles an absent SDK and falls back to local storage / standalone play.
-python3 - <<'PY'
-from pathlib import Path
-import re
-
-p = Path("www/index.html")
-html = p.read_text(encoding="utf-8")
-html, removed = re.subn(
-    r'\s*<script\s+src=["\']https://sdk\.crazygames\.com/crazygames-sdk-v3\.js["\']\s*>\s*</script>',
-    '',
-    html,
-    flags=re.IGNORECASE,
-)
-if removed != 1:
-    raise SystemExit(f"Expected to remove exactly one CrazyGames SDK script, removed {removed}")
-p.write_text(html, encoding="utf-8")
-PY
 
 # Fail early if a local script or stylesheet referenced by index.html was not copied.
 python3 - <<'PY'

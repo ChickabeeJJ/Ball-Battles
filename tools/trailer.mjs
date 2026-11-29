@@ -1,4 +1,4 @@
-// Fast-paced cinematic trailers for CrazyGames (landscape 1920x1080 + portrait 1080x1620).
+// Fast-paced cinematic trailers (landscape 1920x1080 + portrait 1080x1620).
 // Real gameplay at 1x speed (no fast-forward), impact frames on, quick flash cuts, opens on the cover.
 // Usage: npx http-server -p 8080 . &  then  node tools/trailer.mjs
 import { chromium } from 'playwright';

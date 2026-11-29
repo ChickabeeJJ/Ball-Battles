@@ -26,7 +26,7 @@
     load() {
       const d = defaults();
       let raw = null;
-      try { raw = BB.sdk.getItem(KEY); } catch (e) { raw = null; }
+      try { raw = window.localStorage.getItem(KEY); } catch (e) { raw = null; }
       if (raw) {
         try {
           const s = JSON.parse(raw);
@@ -59,7 +59,7 @@
       return d;
     },
     write() {
-      try { BB.sdk.setItem(KEY, JSON.stringify(Save.data)); } catch (e) { console.warn('save failed', e); }
+      try { window.localStorage.setItem(KEY, JSON.stringify(Save.data)); } catch (e) { console.warn('save failed', e); }
     },
   });
 })();

@@ -24,7 +24,6 @@
         { id: 'battles50', text: 'Finish 50 battles', goal: 50, reward: 400, ev: 'done' },
         { id: 'ko100', text: 'Knock out 100 balls', goal: 100, reward: 300, ev: 'ko' },
         { id: 'daily10', text: 'Complete 10 daily quests', goal: 10, reward: 350, ev: 'dailyq' },
-        // PvP is only on CrazyGames: everywhere else this quest asks for Cup matches instead
         { id: 'pvp5', text: 'Win 5 PvP matches', goal: 5, reward: 500, ev: 'pvpwin', pvp: true, alt: { text: 'Play 5 Cup matches', ev: 'cupwin' } },
       ],
     },
@@ -139,7 +138,7 @@
       fb.disabled = owned || !S.allDone(e);
       fb.onclick = () => {
         BB.save.data.unlocked[e.ball] = true; d.ball = true; BB.save.write();
-        BB.audio.play('unlock'); BB.sdk.happytime();
+        BB.audio.play('unlock');
         S.reveal([{ t: 'ball', id: e.ball, label: 'EVENT EXCLUSIVE' }], 'You got ' + ball.name + '!');
         BB.ui.onClose = null; BB.ui.close(); BB.meta.openQuests('event');
       };
@@ -542,7 +541,7 @@
           buy.onclick = () => {
             if (BB.save.data.coins < ELITE_COST || p.elite) return;
             BB.save.data.coins -= ELITE_COST; p.elite = true; BB.save.write(); BB.app.refreshCoins();
-            BB.audio.play('unlock'); BB.sdk.happytime();
+            BB.audio.play('unlock');
             BB.ui.onClose = null; BB.ui.close(); S.openPass(); BB.ui.toast('Elite Pass unlocked!');
           };
           const r = el('div', 'bpe-r'); r.appendChild(buy);

@@ -196,7 +196,6 @@
       if (after > before) M.track('levelup', 1);
       if (coinsWon) {
         BB.save.data.coins += coinsWon;
-        if (after === M.maxL(id) || after === 10) BB.sdk.happytime();
       }
       return { id, xp: amount, from: before, to: after, coins: coinsWon, skins };
     },
@@ -342,11 +341,10 @@
         btn.onclick = () => {
           const amt = REWARDS[dayIdx];
           m.gift.streak = streak + 1; m.gift.day = today(); M.track('gift', 1);
-          if (kingDay) { if (BB.season) BB.season.addXP(BB.season.XP.gift, 'Daily reward'); BB.save.data.unlocked.king = true; BB.save.write(); BB.audio.play('unlock'); BB.sdk.happytime(); M.claimGift('daily'); BB.ui.toast('The King is yours!'); BB.app.refreshMenu(); return; }
+          if (kingDay) { if (BB.season) BB.season.addXP(BB.season.XP.gift, 'Daily reward'); BB.save.data.unlocked.king = true; BB.save.write(); BB.audio.play('unlock'); M.claimGift('daily'); BB.ui.toast('The King is yours!'); BB.app.refreshMenu(); return; }
           BB.save.data.coins += amt; BB.save.write();
           BB.app.refreshCoins(); BB.audio.play('coin');
           if (BB.season) BB.season.addXP(BB.season.XP.gift, 'Daily reward');
-          if (dayIdx === 6) BB.sdk.happytime();
           M.claimGift('daily');
           BB.ui.toast('+' + amt + ' coins!');
         };
@@ -389,7 +387,6 @@
           }
           if (BB.season) BB.season.addXP(BB.season.XP.play * ready.length, 'Playtime reward');
           BB.save.data.coins += amt; BB.save.write(); BB.app.refreshCoins();
-          if (ready.includes(M.PLAYTIME.length - 1)) BB.sdk.happytime();
           if (got.length) { if (amt) got.push({ t: 'coins', n: amt }); BB.season.revealRolls(got, 'Playtime reward!'); }
           else { BB.audio.play('coin'); BB.ui.toast('+' + amt + ' coins!'); }
           render(); M.refreshBadges();
@@ -425,59 +422,6 @@
         }, 1000);
         foot.appendChild(btn); M.playFoot(foot); sheet.appendChild(foot);
       }, { width: '520px', onClose: () => M.refreshBadges() });
-    },
-
-    // ------------------------------------------------------------- profile (CrazyGames account)
-    async openProfile() {
-      const user = await BB.sdk.getUser();
-      const m = M.data(), pv = M.pvpData(), st = BB.save.data.stats;
-      const all = BB.ITEMS.filter((i) => i.cat !== 'hidden');
-      const ownedL = all.filter((i) => BB.app.isOwned(i.id));
-      const levels = ownedL.reduce((n, i) => n + M.level(i.id), 0), mastered = ownedL.filter((i) => M.level(i.id) >= 10).length;
-      // Battles: non-competitive totals only (lots of players just test builds); PvP keeps its own record
-      const skinsN = ownedL.reduce((n, i) => n + M.skinsFor(i.id).filter((sk) => sk.lvl > 1 && M.level(i.id) >= sk.lvl).length, 0);
-      const pvpN = pv.w + pv.d + pv.l, winRate = pvpN ? Math.round((pv.w / pvpN) * 100) : 0; // PvP series only
-      const top = ownedL.filter((i) => M.xp(i.id) > 0).sort((a, b) => M.xp(b.id) - M.xp(a.id)).slice(0, 3);
-      const k = M.rankOf(pv.rating), next = M.RANKS[k + 1], lo = M.RANKS[k][0];
-      const rpct = next ? Math.max(0, Math.min(100, ((pv.rating - lo) / (next[0] - lo)) * 100)) : 100;
-      const fav = top[0] ? top[0].id : (BB.save.data.setup.slots[0] || {}).id || 'sword';
-      BB.ui.open((sheet) => {
-        sheet.classList.add('pf-sheet');
-        const body = BB.ui.head(sheet, 'Profile');
-        const name = user ? esc(user.username) : 'Guest';
-        const pic = user && user.profilePictureUrl ? `<img class="pf-pic" src="${esc(user.profilePictureUrl)}" alt="">` : `<img class="pf-pic pf-ball" src="${BB.icon(fav, 128)}" alt="">`;
-        const stat = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
-        body.innerHTML += `<div class="pf-hero" style="--rc:${M.RANKS[k][2]}">
-            ${pic}
-            <div class="pf-id"><div class="pf-name">${name}</div>${BB.season ? BB.season.titleHtml() : ''}
-              <div class="pf-rankrow">${M.rankHtml(pv.rating)}<b>${pv.rating}</b></div>
-              <div class="pvp-rankbar"><i style="width:${rpct}%"></i></div>
-              <div class="pf-next">${next ? (next[0] - pv.rating) + ' rating to ' + next[1] : 'Top rank reached'}</div></div>
-          </div>
-          <div class="pf-sec"><div class="pf-h">Battles</div><div class="pf-grid">${stat(st.battles, 'Played')}${stat(m.cupsPlayed || 0, 'Tournaments played')}${stat(m.gauntletsPlayed || 0, 'Gauntlets played')}${stat(skinsN, 'Skins unlocked')}</div></div>
-          <div class="pf-sec"><div class="pf-h">PvP Arena</div><div class="pf-grid">${stat(pv.w, 'Won')}${stat(pv.d, 'Drawn')}${stat(pv.l, 'Lost')}${stat(pvpN ? winRate + '%' : '-', 'Win rate')}</div></div>
-          <div class="pf-sec"><div class="pf-h">Collection</div>
-            <div class="pf-coll"><span>${ownedL.length} / ${all.length} balls</span><div class="m-bar sm"><i style="width:${(ownedL.length / all.length) * 100}%"></i></div></div>
-            <div class="pf-grid">${stat(levels, 'Mastery levels')}${stat(mastered, 'Mastered')}${stat(m.gauntletBest, 'Best Gauntlet')}${stat(m.gift.streak || 0, 'Login streak')}</div></div>
-          ${top.length ? `<div class="pf-sec"><div class="pf-h">Top balls</div><div class="pf-top">${top.map((i, n) => { const lp = M.levelProgress(i.id); return `<div class="pf-tb"><em>#${n + 1}</em><img src="${BB.icon(i.id)}" alt=""><div class="m-mid"><div class="m-name">${esc(i.name)}</div><div class="m-bar sm"><i style="width:${lp.pct}%"></i></div></div><span class="mlv${lp.l >= 10 ? ' max' : ''}">Lv${lp.l}</span></div>`; }).join('')}</div></div>` : ''}`;
-        const row = document.createElement('div'); row.className = 'pf-btns';
-        if (BB.season) { const tb = document.createElement('button'); tb.className = 'btn pf-tbtn'; tb.innerHTML = BB.ICON.star + ' Titles'; row.appendChild(tb); }
-        const mb = document.createElement('button'); mb.className = 'btn primary'; mb.innerHTML = BB.ICON.star + ' Ball Mastery';
-        mb.onclick = () => { BB.audio.play('click'); M.openMastery(); };
-        row.appendChild(mb);
-        if (BB.app.pvpAvailable()) {
-          const pb = document.createElement('button'); pb.className = 'btn blue'; pb.innerHTML = BB.ICON.swords + ' PvP Arena';
-          pb.onclick = () => { BB.audio.play('click'); BB.ui.onClose = null; BB.ui.close(); M.openPvp(); };
-          row.appendChild(pb);
-        }
-        body.appendChild(row);
-        if (BB.season) BB.season.bindTitle(body);
-        if (!user) {
-          const li = document.createElement('button'); li.className = 'btn green pf-login'; li.textContent = 'Log in to CrazyGames to keep your progress';
-          li.onclick = async () => { const u = await BB.sdk.login(); if (u) { BB.ui.onClose = null; BB.ui.close(); M.openProfile(); } };
-          body.appendChild(li);
-        }
-      }, { width: '500px' });
     },
 
     // ------------------------------------------------------------- quests
@@ -637,7 +581,7 @@
           const [a, b] = cur;
           const go = document.createElement('button'); go.className = 'btn primary';
           go.innerHTML = `${BB.ICON.play} ${esc(BB.ITEM[a].name)} vs ${esc(BB.ITEM[b].name)}`;
-          go.onclick = () => { BB.ui.onClose = null; BB.ui.close(); BB.sdk.maybeMidgame().then(() => M.cupFight(a, b)); };
+          go.onclick = () => { BB.ui.onClose = null; BB.ui.close(); M.cupFight(a, b); };
           foot.append(go); // every Cup match is played out (no skipping: it paid out free coins)
         }
         sheet.appendChild(foot);
@@ -670,18 +614,16 @@
           const m = M.data(); m.trophies++;
           M.addMastery(winner);
           BB.save.data.coins += 100; BB.save.write(); app.refreshCoins();
-          BB.audio.play('win'); BB.sdk.happytime();
+          BB.audio.play('win');
         }
       }
       if (!silent) M.showBracket(c.done ? M.cupChampionMsg() : `<b>${esc(BB.ITEM[winner].name)}</b> advances!`);
     },
 
-    // ------------------------------------------------------------- PvP 3v3 series (CrazyGames only)
-    // Beyblade-style async series: each side brings 3 different balls in a fixed order and all
-    // three rounds are played (ball 1 vs ball 1, 2 vs 2, 3 vs 3); most round wins takes the series.
-    // The challenge link (CrazyGames invite API) carries the squad, maps, seed, rating and name.
-    // The receiver picks blind, the lineups are revealed, and every fight is seeded so it plays
-    // out identically on both screens. A result link sends the outcome back to the challenger.
+    // ------------------------------------------------------------- PvP 3v3 series (live matchmaking)
+    // Each side brings 3 different balls in a fixed order and all three rounds are played
+    // (ball 1 vs ball 1, 2 vs 2, 3 vs 3); most round wins takes the series. Every fight is seeded
+    // so it plays out identically on both screens.
     pvpData() {
       const m = M.data();
       m.pvp = m.pvp || { rating: 1000, w: 0, l: 0 };
@@ -713,32 +655,9 @@
       return `<svg class="rank-ic" viewBox="0 0 64 64">${parts[Math.max(0, Math.min(4, k))]}</svg>`;
     },
     cleanName(n) { return String(n || '').replace(/[^\w .-]/g, '').trim().slice(0, 16) || 'Rival'; },
-    async myName() {
-      if (M._name) return M._name;
-      const u = await BB.sdk.getUser();
-      M._name = M.cleanName(u && u.username ? u.username : 'Player');
-      return M._name;
-    },
+    async myName() { return 'Player'; },
     validIds(ids) { return ids.length === 3 && new Set(ids).size === 3 && ids.every((id) => BB.ITEM[id] && BB.ITEM[id].cat !== 'hidden'); },
     validMaps(maps) { return maps.length === 3 && maps.every((m) => BB.MAP[m]); },
-
-    encode3(ids, maps, seed, name) { return [ids.join('.'), maps.join('.'), seed, M.pvpData().rating, M.cleanName(name)].join('~'); },
-    decode3(code) {
-      const p = String(code || '').split('~');
-      if (p.length < 4) return null;
-      const ids = p[0].split('.'), maps = p[1].split('.');
-      if (!M.validIds(ids) || !M.validMaps(maps)) return null;
-      return { ids, maps, seed: (Number(p[2]) || 1) | 0, rating: Math.round(Number(p[3]) || 1000), name: M.cleanName(p[4]) };
-    },
-    // result link: challenger squad, receiver squad, maps, seed, round results (receiver's view), receiver rating + name
-    encodeR(sr, name) { return [sr.theirs.join('.'), sr.mine.join('.'), sr.maps.join('.'), sr.seed, sr.results.join('.'), M.pvpData().rating, M.cleanName(name)].join('~'); },
-    decodeR(code) {
-      const p = String(code || '').split('~');
-      if (p.length < 7) return null;
-      const a = p[0].split('.'), b = p[1].split('.'), maps = p[2].split('.'), res = p[4].split('.').map(Number);
-      if (!M.validIds(a) || !M.validIds(b) || !M.validMaps(maps) || res.length !== 3 || !res.every((r) => r === 0 || r === 1 || r === -1)) return null;
-      return { mine: a, theirs: b, maps, seed: (Number(p[3]) || 1) | 0, results: res.map((r) => (r === 0 ? 1 : r === 1 ? 0 : -1)), rating: Math.round(Number(p[5]) || 1000), name: M.cleanName(p[6]) };
-    },
 
     pick3(title, sub, onDone) { M.pickN(3, title, sub, onDone, { pvp: true }); },
     pickN(N, title, sub, onDone, opts) {
@@ -791,83 +710,6 @@
 
     ownedCount() { return BB.ITEMS.filter((i) => i.cat !== 'hidden' && BB.app.isOwned(i.id)).length; },
 
-    // ---- short codes: everything a challenge / result needs, packed into ~17-23 typeable characters
-    // (Crockford base32, no server needed). Items/maps are stored by index, so new items must be appended.
-    B32: '0123456789ABCDEFGHJKMNPQRSTVWXYZ',
-    pack(fields) {
-      let v = 0n, bits = 0;
-      for (const [val, n] of fields) { v = (v << BigInt(n)) | BigInt(val & ((1 << n) - 1 >>> 0) >>> 0); bits += n; }
-      let sum = 0; for (let t = v; t > 0n; t >>= 5n) sum = (sum + Number(t & 31n)) % 32;
-      v = (v << 5n) | BigInt(sum); bits += 5;
-      let out = '';
-      for (let i = 0; i < Math.ceil(bits / 5); i++) { out = M.B32[Number(v & 31n)] + out; v >>= 5n; }
-      return out.match(/.{1,4}/g).join('-');
-    },
-    unpack(str, sizes) {
-      const clean = String(str || '').toUpperCase().replace(/[IL]/g, '1').replace(/O/g, '0').replace(/[^0-9A-Z]/g, '');
-      const total = sizes.reduce((a, b) => a + b, 0) + 5;
-      if (clean.length !== Math.ceil(total / 5)) return null;
-      let v = 0n;
-      for (const ch of clean) { const d = M.B32.indexOf(ch); if (d < 0) return null; v = (v << 5n) | BigInt(d); }
-      const sum = Number(v & 31n); v >>= 5n;
-      let chk = 0; for (let t = v; t > 0n; t >>= 5n) chk = (chk + Number(t & 31n)) % 32;
-      if (chk !== sum) return null;
-      const out = [];
-      for (let i = sizes.length - 1; i >= 0; i--) { out[i] = Number(v & ((1n << BigInt(sizes[i])) - 1n)); v >>= BigInt(sizes[i]); }
-      return out;
-    },
-    // seed goes first so codes look random instead of starting with zeros
-    CH_SIZES: [31, 1, 8, 8, 8, 4, 4, 4, 12],
-    RS_SIZES: [31, 1, 8, 8, 8, 8, 8, 8, 4, 4, 4, 2, 2, 2, 12],
-    shortChallenge(ids, maps, seed) {
-      const ix = (id) => BB.ITEMS.findIndex((i) => i.id === id), mx = (m) => BB.MAPS.findIndex((x) => x.id === m);
-      return M.pack([[seed, 31], [0, 1], ...ids.map((id) => [ix(id), 8]), ...maps.map((m) => [mx(m), 4]), [Math.min(4095, M.pvpData().rating), 12]]);
-    },
-    shortResult(sr) {
-      const ix = (id) => BB.ITEMS.findIndex((i) => i.id === id), mx = (m) => BB.MAPS.findIndex((x) => x.id === m);
-      return M.pack([[sr.seed, 31], [1, 1], ...sr.theirs.map((id) => [ix(id), 8]), ...sr.mine.map((id) => [ix(id), 8]), ...sr.maps.map((m) => [mx(m), 4]), ...sr.results.map((r) => [r + 1, 2]), [Math.min(4095, M.pvpData().rating), 12]]);
-    },
-    // returns { kind: 'challenge', ch } | { kind: 'result', r } | null
-    readCode(str) {
-      const it = (k) => (BB.ITEMS[k] ? BB.ITEMS[k].id : null), mp = (k) => (BB.MAPS[k] ? BB.MAPS[k].id : null);
-      const c = M.unpack(str, M.CH_SIZES);
-      if (c && c[1] === 0) {
-        const ids = c.slice(2, 5).map(it), maps = c.slice(5, 8).map(mp);
-        if (M.validIds(ids) && M.validMaps(maps)) return { kind: 'challenge', ch: { ids, maps, seed: c[0] | 0, rating: c[8] || 1000, name: 'Code Rival' } };
-      }
-      const r = M.unpack(str, M.RS_SIZES);
-      if (r && r[1] === 1) {
-        const a = r.slice(2, 5).map(it), b = r.slice(5, 8).map(it), maps = r.slice(8, 11).map(mp), res = r.slice(11, 14).map((x) => x - 1);
-        if (M.validIds(a) && M.validIds(b) && M.validMaps(maps) && res.every((x) => x >= -1 && x <= 1))
-          return { kind: 'result', r: { mine: a, theirs: b, maps, seed: r[0] | 0, results: res.map((x) => (x === 0 ? 1 : x === 1 ? 0 : -1)), rating: r[14] || 1000, name: 'Code Rival' } };
-      }
-      return null;
-    },
-    enterCode() {
-      BB.ui.open((sheet) => {
-        const body = BB.ui.head(sheet, 'Enter a Code', { onX: () => M.openPvp() });
-        body.innerHTML += `<div class="f-s">Type a friend's room code, the challenge code they sent you, or the result code from a challenge you created.</div>`;
-        const inp = document.createElement('input'); inp.className = 'pvp-code-in'; inp.placeholder = 'XXXX-XXXX-XXXX-XXXX'; inp.autocapitalize = 'characters'; inp.spellcheck = false; inp.maxLength = 32;
-        inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') go.click(); };
-        inp.oninput = () => { const v = inp.value.toUpperCase().replace(/[^0-9A-Z]/g, ''); inp.value = (v.match(/.{1,4}/g) || []).join('-'); };
-        body.appendChild(inp);
-        const go = document.createElement('button'); go.className = 'btn primary pvp-go'; go.innerHTML = BB.ICON.swords + ' Go';
-        go.onclick = () => {
-          const rc = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-          if (BB.party && BB.party.validCode(rc)) { BB.ui.onClose = null; BB.ui.close(); BB.party.join(rc); return; } // a friend's room code
-          const got = M.readCode(inp.value);
-          if (!got) { BB.audio.play('lose'); BB.ui.toast('That code is not valid. Check it and try again.'); inp.classList.add('bad'); return; }
-          BB.audio.play('click'); BB.ui.onClose = null; BB.ui.close();
-          if (got.kind === 'challenge') M.pvpReceive(got.ch); else M.pvpResult(got.r);
-        };
-        body.appendChild(go);
-        setTimeout(() => inp.focus(), 50);
-      }, { width: '440px' });
-    },
-    codeBox(code, label) {
-      return `<div class="pvp-code"><small>${label}</small><b>${code}</b></div>`;
-    },
-
     openPvp() {
       const pv = M.pvpData(), k = M.rankOf(pv.rating), next = M.RANKS[k + 1];
       // first visit: a short, skippable tutorial with demos, then the arena
@@ -897,76 +739,13 @@
               <button class="pvx-change">${squad ? 'Change' : 'Pick squad'}</button></div>
             <button class="pvx-find">${BB.ICON.swords}<span>Find a match</span></button>
           </div>
-          ${BB.sdk.env === 'crazygames' ? '<div class="pvx-friend"><div class="pvx-ft"><b>Play a Friend</b><span>Send a code, they answer it. 3 rounds, most wins takes it.</span></div><div class="pvx-fb"></div></div>' : ''}
           ${pv.hist.length ? `<div class="section-t">Recent matches</div><div class="pvp-hist">${pv.hist.map((h) => `<div class="ph ${h.r > 0 ? 'w' : h.r < 0 ? 'l' : 'd'}"><span class="ph-r">${h.r > 0 ? 'WIN' : h.r < 0 ? 'LOSS' : 'DRAW'}</span><span class="ph-n">vs ${esc(h.n)}</span><b>${esc(h.s)}</b><small>${h.d >= 0 ? '+' : ''}${h.d}</small></div>`).join('')}</div>` : ''}
           <button class="pvx-help">? How PvP works</button>`;
-        if (BB.sdk.env === 'crazygames') {
-          const go = document.createElement('button'); go.className = 'btn primary'; go.innerHTML = BB.ICON.swords + ' Create';
-          go.onclick = () => {
-            BB.audio.play('click');
-            if (M.ownedCount() < 3) { BB.ui.toast('Unlock at least 3 balls to play PvP'); return; }
-            M.pick3('Your PvP Squad', 'Round 1 uses your first pick, round 2 your second, round 3 your third. Your rival picks without seeing your squad.', (ids) => M.pvpCreated(ids));
-          };
-          const enter = document.createElement('button'); enter.className = 'btn blue'; enter.innerHTML = BB.ICON.play + ' Enter code';
-          enter.onclick = () => { BB.audio.play('click'); BB.ui.onClose = null; BB.ui.close(); M.enterCode(); };
-          const friendSlot = body.querySelector('.pvx-fb');
-          if (friendSlot) friendSlot.append(go, enter);
-        }
         const away = () => { BB.audio.play('click'); BB.ui.onClose = null; BB.ui.close(); };
         body.querySelector('.pvx-find').onclick = () => { away(); BB.match.start(); };
         body.querySelector('.pvx-change').onclick = () => { away(); BB.match.start(true); };
         body.querySelector('.pvx-help').onclick = () => { away(); BB.pvpTut.open(() => M.openPvp()); };
       }, { width: '460px' });
-    },
-
-    async pvpCreated(ids) {
-      const rng = BB.RNG((Math.random() * 1e9) | 0);
-      const maps = [0, 1, 2].map(() => BB.MAPS[Math.floor(rng() * BB.MAPS.length)].id);
-      const seed = (rng() * 2147483647) | 0;
-      const pv = M.pvpData();
-      pv.sent.unshift(seed); pv.sent.length = Math.min(pv.sent.length, 20); BB.save.write();
-      const code = M.encode3(ids, maps, seed, await M.myName());
-      const short = M.shortChallenge(ids, maps, seed);
-      const link = BB.sdk.inviteLink({ pvp3: code });
-      BB.sdk.showInvite({ pvp3: code });
-      BB.sdk.updateRoom('c' + seed, true, { pvp3: code }); // open room: friends can join from CrazyGames
-      BB.ui.open((sheet) => {
-        const body = BB.ui.head(sheet, 'Challenge Ready!');
-        body.innerHTML += `<div class="squad">${ids.map((id, k) => `<div class="sq-s"><em>Round ${k + 1}</em><img src="${BB.icon(id)}" alt=""><span>${esc(BB.ITEM[id].name)}</span></div>`).join('')}</div>
-          ${M.codeBox(short, 'Challenge code')}
-          <ol class="pm-tldr"><li><b>Copy</b> the code</li><li><b>Send</b> it to a friend</li><li>They tap <b>PvP → Enter code</b></li></ol>`;
-        const cc = document.createElement('button'); cc.className = 'btn primary'; cc.textContent = 'Copy code';
-        cc.onclick = async () => { try { await navigator.clipboard.writeText(short); BB.ui.toast('Code copied!'); } catch (e) { BB.ui.toast(short); } };
-        body.appendChild(cc);
-        const out = document.createElement('input'); out.className = 'pvp-link'; out.readOnly = true; out.value = link || 'Invites only work on CrazyGames';
-        body.appendChild(out);
-        const cp = document.createElement('button'); cp.className = 'btn green'; cp.textContent = 'Copy link';
-        cp.onclick = async () => { try { await navigator.clipboard.writeText(out.value); BB.ui.toast('Link copied!'); } catch (e) { out.select(); } };
-        body.appendChild(cp);
-      }, { width: '480px', onClose: () => { BB.sdk.hideInvite(); BB.sdk.updateRoom('c' + seed, false); } });
-    },
-
-    pvpReceive(ch) {
-      const pv = M.pvpData();
-      if (pv.sent.includes(ch.seed)) { BB.ui.toast('That is your own challenge. Send it to a friend!'); return; }
-      if (M.ownedCount() < 3) { BB.ui.toast('Unlock at least 3 balls to answer PvP challenges'); return; }
-      BB.sdk.updateRoom('c' + ch.seed, false); // joined the challenger's room; a 1v1 is now full
-      BB.ui.open((sheet) => {
-        sheet.classList.add('vs-sheet');
-        sheet.innerHTML = `<div class="vs-round">CHALLENGE RECEIVED</div>
-          <div class="ch-from"><b>${esc(ch.name)}</b>${M.rankHtml(ch.rating)}<span>${ch.rating}</span></div>
-          <div class="lineup hidden-l">${[0, 1, 2].map((k) => `<div class="card-back"><em>Round ${k + 1}</em><b>?</b></div>`).join('')}</div>
-          <div class="f-s" style="text-align:center">Their squad stays hidden until you lock in yours. 3 rounds, in order. Most wins takes the series.</div>`;
-        const go = document.createElement('button'); go.className = 'btn primary vs-go'; go.innerHTML = BB.ICON.swords + ' Pick your squad';
-        go.onclick = () => {
-          BB.audio.play('click'); BB.ui.onClose = null; BB.ui.close();
-          M.pick3('Answer ' + ch.name, 'Pick 3 different balls in fight order. Round 1 uses your first pick.', (mine) => {
-            M.series = { mine, theirs: ch.ids, maps: ch.maps, seed: ch.seed, foeRating: ch.rating, foeName: ch.name, round: 0, score: [0, 0], results: [] };
-            M.lineup();
-          });
-        };
-        sheet.appendChild(go);
-      }, { width: '560px' });
     },
 
     mapVoteHost(s) { return !!(s && (s.bot || !s.flip)); },
@@ -1097,20 +876,18 @@
       sr.round++;
       // every round is played, even when the series is already decided
       if (sr.round < 3) { BB.audio.play(w === 0 ? 'win' : 'lose'); M.vsSplash(); return; }
-      if (sr.spectate) { M.series = null; M.pvpResultScreen(sr.view); return; }
-      if (sr.live && !sr.party) BB.shoot.unlink(); // matchmaking link no longer needed
+      if (sr.live) BB.shoot.unlink(); // matchmaking link no longer needed
       M.clearLive();
       const pv = M.pvpData();
       const won = sr.score[0] > sr.score[1], draw = sr.score[0] === sr.score[1];
-      const delta = sr.party ? 0 : M.applyRating(pv, sr.foeRating, won ? 1 : draw ? 0.5 : 0); // friend rooms are unranked
+      const delta = M.applyRating(pv, sr.foeRating, won ? 1 : draw ? 0.5 : 0);
       M.track('pvpplay', 1); if (won) M.track('pvpwin', 1);
-      if (sr.live && !sr.party) M.honourUp(5); // finishing a match earns honour back
+      if (sr.live) M.honourUp(5); // finishing a match earns honour back
       M.pushHist(pv, sr.foeName, sr.score[0] + '-' + sr.score[1], delta, won ? 1 : draw ? 0 : -1);
       const coinsWon = won ? 150 : draw ? 80 : 50;
       BB.save.data.coins += coinsWon; BB.save.write(); app.refreshCoins();
       BB.audio.play(won ? 'win' : 'lose');
-      if (won) BB.sdk.happytime();
-      M.seriesEnd(sr, { won, draw, delta, coinsWon, canReply: !sr.live, title: sr.live ? 'Live match vs ' + esc(sr.foeName) : null });
+      M.seriesEnd(sr, { won, draw, delta, coinsWon, title: sr.live ? 'Live match vs ' + esc(sr.foeName) : null });
     },
 
     // ------------------------------------------------------------- leaving live matches
@@ -1159,66 +936,17 @@
           ${o.coinsWon ? `<div class="r-coins">+${coin(o.coinsWon)}</div>` : ''}</div>`;
         sheet.appendChild(body);
         const foot = document.createElement('div'); foot.className = 'sh-foot pvp-foot';
-        if (o.canReply) {
-          const send = document.createElement('button'); send.className = 'btn blue'; send.textContent = 'Send result to ' + sr.foeName;
-          send.onclick = async () => {
-            BB.audio.play('click');
-            const code = M.encodeR(sr, await M.myName()), short = M.shortResult(sr);
-            BB.sdk.showInvite({ pvp3r: code });
-            const link = BB.sdk.inviteLink({ pvp3r: code });
-            if (!foot.parentNode.querySelector('.pvp-code')) body.querySelector('.result').insertAdjacentHTML('beforeend', M.codeBox(short, 'Result code: send it back to ' + esc(sr.foeName)));
-            try { await navigator.clipboard.writeText(short); BB.ui.toast('Result code copied!'); } catch (e) { BB.ui.toast(link ? 'Use the invite button or the code' : 'Send them the result code'); }
-          };
-          foot.append(send);
-        }
         if (o.watch) {
           const wb = document.createElement('button'); wb.className = 'btn blue'; wb.innerHTML = BB.ICON.play + ' Watch the series';
           wb.onclick = () => { BB.audio.play('click'); BB.ui.onClose = null; BB.ui.close(); o.watch(); };
           foot.append(wb);
         }
-        if (sr.party) {
-          // friend room: both players go back to the room together
-          const back = document.createElement('button'); back.className = 'btn primary'; back.textContent = BB.party.active() ? 'Back to room' : 'PvP';
-          back.onclick = () => { BB.audio.play('click'); BB.ui.onClose = null; BB.ui.close(); BB.party.backToRoom(); };
-          foot.append(back); sheet.appendChild(foot);
-          return;
-        }
-        const re = document.createElement('button'); re.className = 'btn primary'; re.textContent = sr.live ? 'Find another' : 'New challenge';
-        re.onclick = () => { BB.sdk.hideInvite(); BB.ui.onClose = null; BB.ui.close(); M.series = null; BB.app.toMenu(); if (sr.live) BB.match.start(); else M.pick3('Your PvP Squad', 'Pick 3 different balls in fight order.', (ids) => M.pvpCreated(ids)); };
+        const re = document.createElement('button'); re.className = 'btn primary'; re.textContent = 'Find another';
+        re.onclick = () => { BB.ui.onClose = null; BB.ui.close(); M.series = null; BB.app.toMenu(); BB.match.start(); };
         const ok = document.createElement('button'); ok.className = 'btn green'; ok.textContent = 'Menu';
-        ok.onclick = () => { BB.sdk.hideInvite(); M.series = null; BB.ui.onClose = null; BB.ui.close(); BB.sdk.maybeMidgame().then(() => BB.app.toMenu()); };
+        ok.onclick = () => { M.series = null; BB.ui.onClose = null; BB.ui.close(); BB.app.toMenu(); };
         foot.append(re, ok); sheet.appendChild(foot);
-      }, { width: '460px', onClose: () => { if (sr.party) { BB.party.backToRoom(); return; } BB.sdk.hideInvite(); M.series = null; BB.app.toMenu(); } });
-    },
-
-    // The challenger opens the result link: apply the rating once, show the series, offer a replay.
-    pvpResult(r) {
-      const pv = M.pvpData();
-      const score = [r.results.filter((x) => x === 0).length, r.results.filter((x) => x === 1).length];
-      const won = score[0] > score[1], draw = score[0] === score[1];
-      const view = { mine: r.mine, theirs: r.theirs, maps: r.maps, seed: r.seed, foeName: r.name, foeRating: r.rating, results: r.results, score, won, draw, delta: 0, coinsWon: 0 };
-      if (!pv.seen.includes(r.seed)) {
-        pv.seen.unshift(r.seed); pv.seen.length = Math.min(pv.seen.length, 30);
-        view.delta = M.applyRating(pv, r.rating, won ? 1 : draw ? 0.5 : 0);
-        view.coinsWon = won ? 150 : draw ? 80 : 50;
-        BB.save.data.coins += view.coinsWon;
-        M.pushHist(pv, r.name, score[0] + '-' + score[1], view.delta, won ? 1 : draw ? 0 : -1);
-        BB.save.write(); BB.app.refreshCoins();
-        if (won) BB.sdk.happytime();
-      }
-      M.pvpResultScreen(view);
-    },
-    pvpResultScreen(v) {
-      BB.app.toMenu();
-      M.seriesEnd(v, {
-        won: v.won, draw: v.draw, delta: v.delta, coinsWon: v.coinsWon, title: esc(v.foeName) + ' answered your challenge',
-        // replay: the receiver was team 0 in every fight, so keep that order for identical results
-        watch: () => {
-          M.series = { spectate: true, view: Object.assign({}, v, { delta: 0, coinsWon: 0 }), meName: v.foeName, foeName: 'You',
-            mine: v.theirs, theirs: v.mine, maps: v.maps, seed: v.seed, round: 0, score: [0, 0], results: [] };
-          M.lineup();
-        },
-      });
+      }, { width: '460px', onClose: () => { M.series = null; BB.app.toMenu(); } });
     },
 
     // ------------------------------------------------------------- Gauntlet
@@ -1287,7 +1015,7 @@
           foot.append(stop, next);
         } else {
           const ok = document.createElement('button'); ok.className = 'btn green'; ok.textContent = 'Back to menu';
-          ok.onclick = () => { M.gaunt = null; BB.ui.onClose = null; BB.ui.close(); BB.sdk.maybeMidgame().then(() => BB.app.toMenu()); };
+          ok.onclick = () => { M.gaunt = null; BB.ui.onClose = null; BB.ui.close(); BB.app.toMenu(); };
           foot.appendChild(ok);
         }
         sheet.appendChild(foot);

@@ -2,7 +2,7 @@
   "name": "ball-vs-ball",
   "version": "1.0.0",
   "private": true,
-  "description": "Weapon ball battle simulator for the web, integrated with the CrazyGames SDK v3.",
+  "description": "Weapon ball battle simulator for the web.",
   "scripts": {
     "serve": "http-server -p 8080 -c-1 .",
     "build": "bash tools/build.sh",
@@ -10,7 +10,6 @@
     "android:sync": "npm run build:android-web && cap sync android",
     "android:open": "cap open android",
     "test:sim": "node tools/simtest.js",
-    "test:sdk": "node tools/sdktest.mjs",
     "art:covers": "node tools/covers.mjs",
     "art:videos": "node tools/capture.mjs"
   },

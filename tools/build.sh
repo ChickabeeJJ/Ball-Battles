@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Packages the game for upload to the CrazyGames developer portal: dist/ball-vs-ball.zip
+# Packages the web build into dist/ball-vs-ball.zip
 # (index.html at the zip root; tools/ and marketing/ are left out).
 # For fast loading, all game scripts are bundled into one minified game.js and the stylesheet is
 # minified (one request each instead of ~27). Source files stay untouched for development.

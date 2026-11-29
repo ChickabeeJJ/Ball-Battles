@@ -1,6 +1,6 @@
 # Android build and Google Play release
 
-This adds an Android package around the existing HTML5 game. The root game files and the current CrazyGames build remain in place. Capacitor packages a separate copy of the game into `www/`; that generated directory and `android/` are intentionally ignored by Git.
+This adds an Android package around the existing HTML5 game. Capacitor packages a separate copy of the game into `www/`; that generated directory and `android/` are intentionally ignored by Git.
 
 ## App identity
 
@@ -15,7 +15,7 @@ Set this ID in Play Console when creating the app. Treat it as permanent once pu
 The GitHub Actions workflow `.github/workflows/android.yml` runs on pushes to this branch and can also be started manually from the Actions tab. It:
 
 1. Installs Node.js, Java 21 and Android SDK API 36.
-2. creates a self-contained web copy in `www/` (removing only the external CrazyGames SDK loader from that copy; the game itself and the regular web build remain unchanged).
+2. creates a self-contained web copy in `www/`.
 3. Generates the Capacitor Android project.
 4. Sets compile and target SDK to API 36.
 5. Builds and uploads a debug APK as the `ball-battles-android-debug` artifact.
@@ -77,6 +77,5 @@ Do not submit the link until you have checked that it is live and publicly acces
 ## Important pre-release checks
 
 - Test the APK on a real Android device, including touch controls, audio, saving, rotate/resume behavior, and network multiplayer.
-- The in-game CrazyGames account, rewarded ad and invite integrations are unavailable in the standalone Android wrapper. The web build still has them.
 - Play Console may ask for listing assets, Data safety, content rating, target audience, privacy policy, testing tracks, and other app-specific declarations. A successful build by itself is not approval to publish.
 - New Google Play apps must target Android 16 / API 36 or higher from 31 August 2026 onward. This setup explicitly targets API 36; re-check Play Console's current requirements at submission time.

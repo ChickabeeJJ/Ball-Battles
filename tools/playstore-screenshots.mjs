@@ -28,7 +28,6 @@ async function newGame(label) {
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(label + ': ' + error.message));
   // The hosted game's ad SDK is not required for local screenshots.
-  await page.route('https://sdk.crazygames.com/**', route => route.abort());
   await page.goto(BASE + '/index.html?playstore-capture=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.BB && window.BBCapture && window.BB.app && window.BB.app.state === 'menu', { timeout: 60000 });
   await page.evaluate(() => {
