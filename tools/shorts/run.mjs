@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { publish } from './publish.mjs';
+import { publish, TITLES } from './publish.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { pick } = createRequire(import.meta.url)('./pick.cjs');
@@ -23,6 +23,11 @@ let picked;
 try { picked = pick(slot, prev); }
 catch (e) { if (e.finished) { console.log('::warning::Every matchup has had its video. Nothing to post.'); process.exit(0); } throw e; }
 const { spec, state } = picked;
+// a different title template every time: never one of the last 8 used
+const recent = (prev && prev.recentTitles) || [];
+const free = TITLES.map((_, i) => i).filter((i) => !recent.includes(i) && !(i === 3 && spec.hpLeft > 0.4)); // "got close" only when it did
+spec.titleIdx = free[[...slot].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, spec.seed) % free.length];
+state.recentTitles = [...recent, spec.titleIdx].slice(-8);
 fs.writeFileSync(path.join(OUT, 'spec.json'), JSON.stringify(spec, null, 2));
 console.log(`pool: first ${spec.pool} balls${spec.skipped.length ? ' | skipped (no watchable fight): ' + spec.skipped.join(', ') : ''}`);
 console.log(`slot ${slot}: ${spec.title} | ${spec.mode} on ${spec.mapName} | seed ${spec.seed} | ${spec.winnerName} wins`);
