@@ -1591,3 +1591,8 @@ html.cland .feat-row .feat { font-size: 12px; }
 @media (max-width: 360px) { .feat-row .feat { font-size: 10px; gap: 2px; } .feat-row .feat .feat-ic .ico { width: 14px; height: 14px; } }
 
 
+
+/* top bar: coins on the left, every round button packed together on the right */
+#topbar { justify-content: flex-start; }
+#topbar .coins { margin-right: auto; }
+#topbar .pass-btn, #topbar .gift-btn { margin-left: 0 !important; }
