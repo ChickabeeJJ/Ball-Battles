@@ -21,7 +21,7 @@ const durOf = (f) => parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_e
 // ---------------------------------------------------------------- narration, one clip per beat
 // Voice (see the voice spec in FORMAT.md): Piper en_US-john-medium, measured median F0 ~113 Hz, lifted
 // 5% to ~119 Hz (spec: 115-125 Hz), casual ~150 wpm, dry, gentle compression, no reverb, no music.
-const SPEED = process.env.STORY_SPEED || '0.8', PITCH = process.env.STORY_PITCH || '1.05';
+const SPEED = process.env.STORY_SPEED || '0.92', PITCH = process.env.STORY_PITCH || '1.05';
 const GAP = 0.16, LEAD = 0.15;
 const beats = [];
 let t = LEAD;
@@ -31,7 +31,7 @@ story.beats.forEach((b, i) => {
     const raw = path.join(tmp, `b${i}_raw.wav`); file = path.join(tmp, `b${i}.wav`);
     execFileSync(process.env.PIPER_BIN || 'piper', ['--model', process.env.STORY_VOICE || process.env.PIPER_MODEL, '--output_file', raw, '--length_scale', SPEED, '--sentence_silence', '0.2', '--noise_w', '0.9'],
       { input: b.say, stdio: ['pipe', 'ignore', 'inherit'] });
-    const af = `aresample=${SR},silenceremove=start_periods=1:start_threshold=-45dB:stop_periods=1:stop_threshold=-45dB:stop_duration=0.08,` +
+    const af = `aresample=${SR},silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,` +
       `rubberband=pitch=${PITCH}:formant=preserved:pitchq=quality,highpass=f=70,acompressor=threshold=0.25:ratio=2:attack=10:release=150`;
     try { execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-af', af, file]); }
     catch { // no rubberband in this ffmpeg build: classic speed-up pitch trick
