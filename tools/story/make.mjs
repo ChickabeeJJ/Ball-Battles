@@ -27,7 +27,12 @@ const beats = [];
 let t = LEAD;
 story.beats.forEach((b, i) => {
   let file = null, dur;
-  if (process.env.PIPER_MODEL) {
+  if (process.env.KOKORO_MODEL) { // Kokoro: natural voice, no pitch shifting needed
+    const raw = path.join(tmp, `b${i}_raw.wav`); file = path.join(tmp, `b${i}.wav`);
+    execFileSync('python3', [path.join(ROOT, 'tools/story/kokoro_tts.py'), process.env.STORY_KOKORO_VOICE || 'am_michael', process.env.STORY_KOKORO_SPEED || '1.0', raw], { input: b.say, stdio: ['pipe', 'ignore', 'inherit'] });
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', raw, '-af', `aresample=${SR},silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,highpass=f=70,acompressor=threshold=0.25:ratio=2:attack=10:release=150`, file]);
+    dur = durOf(file);
+  } else if (process.env.PIPER_MODEL) {
     const raw = path.join(tmp, `b${i}_raw.wav`); file = path.join(tmp, `b${i}.wav`);
     execFileSync(process.env.PIPER_BIN || 'piper', ['--model', process.env.STORY_VOICE || process.env.PIPER_MODEL, '--output_file', raw, '--length_scale', SPEED, '--sentence_silence', '0.2', '--noise_w', '0.9'],
       { input: b.say, stdio: ['pipe', 'ignore', 'inherit'] });

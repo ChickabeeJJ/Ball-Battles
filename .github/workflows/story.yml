@@ -52,6 +52,12 @@ jobs:
           J=https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/john/medium
           curl -sSfL -o voices/story.onnx "$J/en_US-john-medium.onnx"
           curl -sSfL -o voices/story.onnx.json "$J/en_US-john-medium.onnx.json"
+      - name: Install Kokoro (story narrator)
+        run: |
+          pip install --quiet kokoro-onnx soundfile
+          R=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
+          curl -sSfL -o voices/kokoro-v1.0.onnx $R/kokoro-v1.0.onnx
+          curl -sSfL -o voices/voices-v1.0.bin $R/voices-v1.0.bin
       - name: Get the story queue
         run: |
           git fetch --depth 1 origin stories
@@ -64,6 +70,8 @@ jobs:
           DRY_RUN: ${{ ((github.event_name == 'workflow_dispatch' && inputs.dry_run) || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[post]'))) && '1' || '' }}
           PIPER_MODEL: voices/voice.onnx
           STORY_VOICE: voices/story.onnx
+          KOKORO_MODEL: voices/kokoro-v1.0.onnx,voices/voices-v1.0.bin
+          STORY_KOKORO_VOICE: ${{ vars.STORY_KOKORO_VOICE || 'am_michael' }}
           ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
           TIKTOK_PRIVACY: ${{ vars.TIKTOK_PRIVACY }}
         run: node tools/story/run.mjs
