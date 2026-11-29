@@ -14,7 +14,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const postedFile = path.join(DIR, 'posted.json');
 const posted = fs.existsSync(postedFile) ? JSON.parse(fs.readFileSync(postedFile, 'utf8')) : [];
 const files = fs.readdirSync(DIR).filter((f) => /^\d.*\.json$/.test(f)).sort();
-const pickFile = process.env.STORY ? files.find((f) => f.startsWith(process.env.STORY)) : files.find((f) => !posted.some((p) => p.id === f.replace(/\.json$/, '')));
+const pickFile = process.env.STORY ? files.find((f) => f.startsWith(process.env.STORY)) : files.slice().reverse().find((f) => !posted.some((p) => p.id === f.replace(/\.json$/, ''))); // newest first: today's trend story; older ones are the backup
 if (!pickFile) { console.log(`::warning::No unposted stories left in the queue (${files.length} total). Nothing posted today.`); process.exit(0); }
 const story = JSON.parse(fs.readFileSync(path.join(DIR, pickFile), 'utf8'));
 story.id = story.id || pickFile.replace(/\.json$/, '');
