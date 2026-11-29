@@ -41,5 +41,5 @@ or brands). Each video is a full story of about one minute with a real ending:
 Write numbers as words. One short sentence or phrase per beat. Vary the shots; use `closeup` for reactions.
 
 ## Voice (narrator only, no music)
-Piper `en_US-john-medium`: measured median F0 ~113 Hz (p10-p90 101-130 Hz), lifted 5% with formant-preserving
-pitch shift to ~119 Hz, ~150 words per minute, calm, deadpan, dry (no reverb), gentle compression, mono 48 kHz.
+Piper `en_US-john-medium`: measured median F0 ~113 Hz (p10-p90 101-130 Hz), lifted 7% with formant-preserving
+pitch shift to ~119 Hz, ~155 words per minute, calm, deadpan, dry (no reverb), gentle compression, mono 48 kHz.

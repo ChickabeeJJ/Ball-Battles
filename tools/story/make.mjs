@@ -20,8 +20,8 @@ const durOf = (f) => parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_e
 
 // ---------------------------------------------------------------- narration, one clip per beat
 // Voice (see the voice spec in FORMAT.md): Piper en_US-john-medium, measured median F0 ~113 Hz, lifted
-// 5% to ~119 Hz (spec: 115-125 Hz), casual ~150 wpm, dry, gentle compression, no reverb, no music.
-const SPEED = process.env.STORY_SPEED || '0.92', PITCH = process.env.STORY_PITCH || '1.05';
+// 7% to ~119 Hz (spec: 115-125 Hz), casual ~155 wpm, dry, gentle compression, no reverb, no music.
+const SPEED = process.env.STORY_SPEED || '0.97', PITCH = process.env.STORY_PITCH || '1.07';
 const GAP = 0.16, LEAD = 0.15;
 const beats = [];
 let t = LEAD;
