@@ -104,7 +104,7 @@ function pick(slotKey, state) {
   throw new Error('no playable matchup found for ' + slotKey);
 }
 
-module.exports = { pick, advance, freshState, simulate, SETTINGS, BB, MENU };
+module.exports = { pick, advance, freshState, simulate, findSeed, rng, SETTINGS, BB, MENU };
 if (require.main === module) {
   const key = process.argv[2] || new Date().toISOString().slice(0, 13);
   console.log(JSON.stringify(pick(key, process.argv[3] ? JSON.parse(require('fs').readFileSync(process.argv[3], 'utf8')) : null), null, 2));

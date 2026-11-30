@@ -217,7 +217,8 @@ if (process.env.PIPER_MODEL) {
 
 // Music bed: alternate the owner's two tracks, ducked under the narrator, faded out at the end.
 const tracks = ['music/arcade-groove.mp3', 'music/arcade-groove-2.mp3'].map((p) => path.join(ROOT, p)).filter((p) => fs.existsSync(p));
-const music = tracks[spec.seed % tracks.length];
+// NO_MUSIC=1: leave the music out (the weekly tournament lays one continuous track over the whole video)
+const music = process.env.NO_MUSIC ? null : tracks[spec.seed % tracks.length];
 const args = ['-v', 'error', '-y', '-framerate', String(FPS), '-i', path.join(tmp, '%05d.jpg'), '-i', sfx];
 const mix = ['[s]'], parts = ['[1:a]volume=1.5,aresample=48000[s]'];
 let idx = 2;
