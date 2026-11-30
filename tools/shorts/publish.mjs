@@ -13,7 +13,7 @@ const DRY = !!env.DRY_RUN;
 // Title templates: a different one every video (run.mjs picks the index and avoids recent ones).
 // Never gives away the winner.
 export const TITLES = [
-  (A, B) => `${A} vs ${B} | Who wins? 🤔`,
+  (A, B) => `${A} and ${B} walk in. Only one walks out 🏆`,
   (A, B) => `Can ${A} beat ${B}? 👀`,
   (A, B) => `${A} or ${B}? Place your bets ⚔️`,
   (A, B) => `${A} vs ${B}... this one got close 😳`,
