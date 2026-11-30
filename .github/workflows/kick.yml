@@ -2,7 +2,7 @@ name: Kick (story pushed)
 
 # Lives on the 'stories' branch. When the trend writer (or anyone, not the bot) pushes a story here,
 # start the TikTok render + Zernio scheduling right away, and fill the next 24 hours of YouTube
-# slots. This is the reliable clock: GitHub's own cron often runs hours late or not at all.
+# slots and (Fri-Sun) the weekly tournament. This is the reliable clock: GitHub's own cron often runs hours late or not at all.
 on:
   push:
     branches: [stories]
@@ -18,5 +18,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh workflow run story.yml --repo "$GITHUB_REPOSITORY" --ref claude/upbeat-hypatia-huthcr -f auto=true -f dry_run=false
-          gh workflow run shorts.yml --repo "$GITHUB_REPOSITORY" --ref claude/upbeat-hypatia-huthcr -f auto=true -f dry_run=false
+          ok=0
+          for w in story shorts tournament; do
+            gh workflow run $w.yml --repo "$GITHUB_REPOSITORY" --ref claude/upbeat-hypatia-huthcr -f auto=true -f dry_run=false && ok=$((ok+1)) || echo "::warning::could not start $w.yml"
+          done
+          [ $ok -gt 0 ]
