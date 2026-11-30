@@ -11,6 +11,10 @@ on:
     - cron: '7,37 11-13,23,0-1 * * *'
   workflow_dispatch:
     inputs:
+      auto:
+        description: 'Act like the schedule (used by the kick from the stories branch)'
+        type: boolean
+        default: false
       dry_run:
         description: 'Render only, do not post'
         type: boolean
@@ -40,13 +44,17 @@ jobs:
       - name: Is a post due?
         id: due
         run: |
-          if [ "${{ github.event_name }}" != "schedule" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "${{ github.event_name }}" != "schedule" ] && [ "${{ inputs.auto }}" != "true" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import datetime as d, json, os, re, sys
           now = d.datetime.now(d.timezone.utc)
           try: posted = json.load(open('queue/posted.json'))
           except Exception: posted = []
           done = {p.get('slot') for p in posted}; ids = {p.get('id') for p in posted}
+          def ts(p):
+              try: return d.datetime.fromisoformat(p.get('at', '').replace('Z', '+00:00'))
+              except Exception: return None
+          recent = [t for t in map(ts, posted) if t]
           fresh = False
           for f in os.listdir('queue'):
               if re.match(r'^\d.*\.json$', f) and f[:-5] not in ids:
@@ -57,6 +65,8 @@ jobs:
                   t = (now + d.timedelta(days=day)).replace(hour=h, minute=7, second=0, microsecond=0)
                   key, ahead = f"{t:%Y-%m-%d}#{h:02d}", (t - now).total_seconds()
                   if key in done or not (-90 * 60 <= ahead <= 3600): continue
+                  # a post already went out for this slot (e.g. made by hand): never double up
+                  if any(abs((r - t).total_seconds()) < 6 * 3600 for r in recent): continue
                   # wait for today's trend story unless the slot is under 25 minutes away (then use a backup)
                   if not fresh and ahead > 25 * 60: print("go=false"); print(f"waiting for the trend story for {key}", file=sys.stderr); sys.exit()
                   print("go=true"); print(f"slot={key}"); print(f"at={t:%Y-%m-%dT%H:%M:%S}"); print(f"{key}, fresh story: {fresh}", file=sys.stderr); sys.exit()
@@ -111,7 +121,7 @@ jobs:
           MODE: post
           AT: ${{ steps.due.outputs.at }}
           STORY: ${{ inputs.story }}
-          DRY_RUN: ${{ ((github.event_name == 'workflow_dispatch' && inputs.dry_run) || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[post]'))) && '1' || '' }}
+          DRY_RUN: ${{ ((github.event_name == 'workflow_dispatch' && inputs.dry_run && !inputs.auto) || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[post]'))) && '1' || '' }}
           PIPER_MODEL: voices/voice.onnx
           STORY_VOICE: voices/story.onnx
           KOKORO_MODEL: voices/kokoro-v1.0.onnx,voices/voices-v1.0.bin

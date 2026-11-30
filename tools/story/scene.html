@@ -698,6 +698,11 @@ function shot(b, t, dur) {
       break;
     }
     case 'alone': {
+      if (b.set === 'pee') { // me at the shore, back to camera, facing the sea
+        chars.push(mine({ action: 'idle', mood: mood || 'smug', yaw: Math.PI, x: 0, z: -11.2 }));
+        setCam(V(4.6 - k * .4, 2.1, -7.6 - push * .6), V(-.6, .8, -13.2), 46);
+        break;
+      }
       if (b.set === 'fountain') { // me (and the pet) facing the fountain, seen from behind
         chars.push(mine({ action: act || 'idle', mood: mood || 'blank', yaw: Math.PI - .3, x: .95, z: 2.3 }));
         setCam(V(-1.2 + k * .8, 4.4 - push * .4, 9.8 - push), V(.35, 1.1, -1.6), 50);
@@ -761,6 +766,15 @@ window.draw = (t) => {
   for (const [p, sc] of feet) { const k = 1 / (1 + p[1] * 0.8); groundShadow(p[0], p[2], 0.85 * sc * k, 0.5 * sc * k, 0.3 * k); }
   if (petAt) groundShadow(petAt[0], petAt[2], .45, .4, .25);
   if (b.set === 'fountain') pushFountain(V(0, 0, -2.4), lt);
+  if (b.set === 'pee') { // a yellow arc from the narrator into the sea, with splashes where it lands
+    const st = V(0, .98, -11.56), on = Math.min(1, lt / .5);
+    for (let k = 0; k < 26; k++) {
+      const u = ((k / 26) + lt * 1.8) % 1 * on, x = Math.sin(lt * 3 + k) * .015;
+      const p = V(st[0] + x, st[1] + u * 1.1 - u * u * 2.1, st[2] - u * 2.9);
+      if (p[1] > -0.02) pushBox({ c: p, h: V(.035, .035, .05), col: hex('#ffe14d'), e: true });
+    }
+    for (let k = 0; k < 6; k++) { const a = k + lt * 5, r = .12 + ((lt * 2 + k / 6) % 1) * .25; pushBox({ c: V(Math.cos(a) * r, .04 + Math.abs(Math.sin(a * 2)) * .08, -14.45 + Math.sin(a) * r * .5), h: V(.03, .03, .03), col: hex('#fff7c2'), e: true }); }
+  }
   renderGL(TM === TIMES.night ? lamps.filter((L) => toCam(L)[2] > .5) : []);
   g.drawImage(glc, 0, 0);
   if (b.fx === 'bang') bang(lt);
@@ -770,6 +784,7 @@ window.draw = (t) => {
   const vg = g.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.28)');
   g.fillStyle = vg; g.fillRect(-50, -50, W + 100, H + 100);
   g.setTransform(1, 0, 0, 1, 0, 0);
+  { const end = TL.beats[TL.beats.length - 1].end, f = clamp((t - (end - 1.1)) / 1.0); if (f > 0) { g.fillStyle = `rgba(0,0,0,${f})`; g.fillRect(0, 0, W, H); } }
   // current word
   const words = bt.words || [];
   let w = null, wa = 0;

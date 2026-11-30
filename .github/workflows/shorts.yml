@@ -11,6 +11,14 @@ on:
     - cron: '7,37 * * * *'
   workflow_dispatch:
     inputs:
+      retitle:
+        description: 'Only fix the titles of already-scheduled YouTube posts'
+        type: boolean
+        default: false
+      auto:
+        description: 'Fill every unscheduled slot in the next 24 hours (used by the kick from the stories branch)'
+        type: boolean
+        default: false
       dry_run:
         description: 'Render only, do not post'
         type: boolean
@@ -32,7 +40,7 @@ concurrency:
 jobs:
   short:
     runs-on: ubuntu-24.04 # Playwright's Chromium doesn't support Ubuntu 26.04 yet
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -45,31 +53,36 @@ jobs:
             echo "No saved state yet: starting with the first 8 balls."
           fi
 
-      - name: Is a video due?
+      - name: Retitle scheduled posts (manual)
+        if: inputs.retitle
+        env:
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+        run: node tools/shorts/retitle.mjs
+
+      - name: Which slots need a video?
         id: due
         run: |
-          if [ "${{ github.event_name }}" != "schedule" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "${{ inputs.retitle }}" = "true" ]; then echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "${{ github.event_name }}" != "schedule" ] && [ "${{ inputs.auto }}" != "true" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
-          import datetime as d, json, os
+          import datetime as d, json, sys
           # 6 Shorts a day at peak US viewing times (UTC): 8am, 11am, 2pm, 4pm, 6pm, 8pm US Eastern
           SLOTS = [13, 16, 19, 21, 23, 1]
           now = d.datetime.now(d.timezone.utc)
           try: st = json.load(open('shorts-out/state.json'))
           except Exception: st = {}
           done = set(st.get('scheduled', [])) | {(st.get('last') or {}).get('slot')}
-          cands = []
-          for day in (-1, 0, 1):
+          todo = []
+          for day in (-1, 0, 1, 2):
               for h in SLOTS:
                   t = (now + d.timedelta(days=day)).replace(hour=h, minute=7, second=0, microsecond=0)
-                  # render up to 3h ahead and let Zernio post it on time; catch up if a run was missed (up to 90 min late)
-                  if -90 * 60 <= (t - now).total_seconds() <= 3 * 3600:
-                      cands.append((t, f"{t:%Y-%m-%d}#{h:02d}"))
-          for t, key in sorted(cands):
-              if key not in done:
-                  print("go=true"); print(f"slot={key}"); print(f"at={t:%Y-%m-%dT%H:%M:%S}")
-                  import sys; print(f"next: {key} at {t:%H:%M} UTC", file=sys.stderr); break
-          else:
-              print("go=false")
+                  key = f"{t:%Y-%m-%d}#{h:02d}"
+                  # every slot from 90 min ago (catch-up) to 24 h ahead is rendered now and scheduled on Zernio
+                  if key not in done and -90 * 60 <= (t - now).total_seconds() <= 24 * 3600:
+                      todo.append(f"{key}={t:%Y-%m-%dT%H:%M:%S}")
+          todo = sorted(todo)[:7]
+          print("go=" + ("true" if todo else "false")); print("slots=" + " ".join(todo))
+          print("to do: " + (" ".join(todo) or "nothing"), file=sys.stderr)
           PY
 
       - uses: actions/setup-node@v4
@@ -105,9 +118,8 @@ jobs:
         env:
           # one video per schedule line per day; re-runs of a failed job make the identical video
           SLOT: ${{ inputs.slot }}
-          DUE_SLOT: ${{ steps.due.outputs.slot }}
-          AT: ${{ steps.due.outputs.at || inputs.at }}
-          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          AT: ${{ inputs.at }}
+          DRY_RUN: ${{ (inputs.dry_run && !inputs.auto) && '1' || '' }}
           # TikTok is off until the 'In this town' story videos are ready (YouTube gets the ball battles)
           PUBLISH_TIKTOK: 'off'
           GAME_URL: ${{ vars.GAME_URL }}
@@ -127,14 +139,23 @@ jobs:
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
           TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
         run: |
-          if [ -z "$SLOT" ] && [ -n "$DUE_SLOT" ]; then export SLOT="$DUE_SLOT"; fi
-          node tools/shorts/run.mjs
+          if [ -n "${{ steps.due.outputs.slots }}" ]; then
+            for item in ${{ steps.due.outputs.slots }}; do
+              export SLOT="${item%%=*}" AT="${item#*=}"
+              echo "::group::$SLOT (posts $AT UTC)"
+              node tools/shorts/run.mjs || { echo "::warning::$SLOT failed"; echo "::endgroup::"; continue; }
+              [ -f shorts-out/state-next.json ] && cp shorts-out/state-next.json shorts-out/state.json
+              echo "::endgroup::"
+            done
+          else
+            node tools/shorts/run.mjs
+          fi
 
       - name: Save ball progression state
-        if: steps.due.outputs.go == 'true' && (success() && hashFiles('shorts-out/state-next.json') != '')
+        if: steps.due.outputs.go == 'true' && always() && hashFiles('shorts-out/state.json') != ''
         run: |
           D=$(mktemp -d)
-          cp shorts-out/state-next.json "$D/state.json"
+          cp shorts-out/state.json "$D/state.json"; [ -f shorts-out/state-next.json ] && cp shorts-out/state-next.json "$D/state.json"
           cd "$D"
           git init -q -b shorts-state
           git config user.name "shorts-bot"
