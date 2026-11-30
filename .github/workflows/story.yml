@@ -51,6 +51,10 @@ jobs:
           try: posted = json.load(open('queue/posted.json'))
           except Exception: posted = []
           done = {p.get('slot') for p in posted}; ids = {p.get('id') for p in posted}
+          def ts(p):
+              try: return d.datetime.fromisoformat(p.get('at', '').replace('Z', '+00:00'))
+              except Exception: return None
+          recent = [t for t in map(ts, posted) if t]
           fresh = False
           for f in os.listdir('queue'):
               if re.match(r'^\d.*\.json$', f) and f[:-5] not in ids:
@@ -61,6 +65,8 @@ jobs:
                   t = (now + d.timedelta(days=day)).replace(hour=h, minute=7, second=0, microsecond=0)
                   key, ahead = f"{t:%Y-%m-%d}#{h:02d}", (t - now).total_seconds()
                   if key in done or not (-90 * 60 <= ahead <= 3600): continue
+                  # a post already went out for this slot (e.g. made by hand): never double up
+                  if any(abs((r - t).total_seconds()) < 6 * 3600 for r in recent): continue
                   # wait for today's trend story unless the slot is under 25 minutes away (then use a backup)
                   if not fresh and ahead > 25 * 60: print("go=false"); print(f"waiting for the trend story for {key}", file=sys.stderr); sys.exit()
                   print("go=true"); print(f"slot={key}"); print(f"at={t:%Y-%m-%dT%H:%M:%S}"); print(f"{key}, fresh story: {fresh}", file=sys.stderr); sys.exit()
