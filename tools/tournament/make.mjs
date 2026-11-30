@@ -23,9 +23,11 @@ const durOf = (f) => parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_e
 const ff = (args) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args]);
 
 // ---------------------------------------------------------------- the field: 16 weapon balls (never Dummy)
-const pool = P.MENU.filter((id) => !P.BB.ITEM[id].kami && P.BB.ITEM[id].rarity !== 'iridescent' && !['king', 'ball', 'nova'].includes(id));
-const field = [];
+// FIELD (comma-separated ids, chosen by run.mjs so balls don't repeat across tournaments); otherwise random.
+const pool = P.MENU.filter((id) => id !== 'kami');
+const field = process.env.FIELD ? process.env.FIELD.split(',') : [];
 while (field.length < 16) { const id = pool[Math.floor(r() * pool.length)]; if (!field.includes(id)) field.push(id); }
+for (let i = field.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [field[i], field[j]] = [field[j], field[i]]; } // random bracket
 const ROUND_NAMES = ['ROUND OF 16', 'QUARTERFINALS', 'SEMIFINALS', 'THE FINAL'];
 const rounds = [[]];
 for (let i = 0; i < 8; i++) rounds[0].push({ a: field[2 * i], b: field[2 * i + 1], winner: null });

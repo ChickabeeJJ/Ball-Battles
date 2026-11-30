@@ -36,7 +36,9 @@ const START = 8, STEP = 2, GROW_AT = 0.35;
 const pairKey = (a, b) => [a, b].sort().join('|');
 
 function freshState() { return { version: 1, pool: START, done: [], cycle: 1 }; }
-function pairsOf(n) { const ids = MENU.slice(0, n), out = []; for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) out.push([ids[i], ids[j]]); return out; }
+// Kami joins the Shorts from 7 Dec 2026 (UTC), whatever the progression is at.
+const KAMI_FROM = Date.UTC(2026, 11, 7);
+function pairsOf(n) { const ids = MENU.slice(0, n), out = []; if (Date.now() >= KAMI_FROM && !ids.includes('kami')) ids.push('kami'); for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) out.push([ids[i], ids[j]]); return out; }
 // Records a posted (or unplayable) pair and grows the pool when the 35% mark is reached.
 function advance(state, ids) {
   const st = JSON.parse(JSON.stringify(state || freshState()));
@@ -67,15 +69,15 @@ function simulate(mode, map, ids, seed, maxT = MAX_T + 2) {
   return { t: s.over.t, winner: s.over.winner, hpLeft, winnerIds: win.map((b) => b.def.id) };
 }
 
-// Common balls do little damage, so their fights can run 40-100s. Those play at 1.5x, 2x or 3x (like the game's
-// own speed button) so every Short stays about the same length on screen.
-const SPEEDS = [1, 1.5, 2, 3];
+// Every fight plays at 1.1x. Seeds are searched in widening length windows so the shortest watchable
+// fight wins (long Common-vs-Common fights only when nothing shorter exists).
+const SPEED = 1.1, WINDOWS = [[MIN_T, MAX_T], [MIN_T, 42], [10, 65], [8, 100]];
 function findSeed(ids, r) {
-  for (const speed of SPEEDS) {
-    const lo = MIN_T * speed, hi = MAX_T * speed, found = [];
+  for (const [lo, hi] of WINDOWS) {
+    const found = [];
     for (let seed = 1 + Math.floor(r() * 5000), n = 0; n < 60 && found.length < 4; seed++, n++) {
       const res = simulate('1v1', 'classic', ids, seed, hi + 0.5);
-      if (res && res.winner >= 0 && res.t >= lo && res.t <= hi) found.push(Object.assign({ seed, speed }, res));
+      if (res && res.winner >= 0 && res.t >= lo && res.t <= hi) found.push(Object.assign({ seed, speed: SPEED }, res));
     }
     if (found.length) return found.sort((a, b) => a.hpLeft - b.hpLeft)[0]; // closest finish = most drama
   }

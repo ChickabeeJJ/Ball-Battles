@@ -17,7 +17,7 @@ const spec = JSON.parse(fs.readFileSync(specFile, 'utf8'));
 const FPS = 30, W = 1080, H = 1920, SR = 48000;
 const HOOK = 1.4;      // seconds of title card before the fight starts
 const OUTRO = 4.6;     // seconds after the K.O. (finisher + winner card)
-const MAX_FIGHT = 50;  // hard cap on fight seconds in the video
+const MAX_FIGHT = 110;  // hard cap on fight seconds in the video
 const SETTINGS = { sound: 0.8, dark: false, hitlag: true, parrylag: true, reverseB: false, vibrate: false, dmgNumbers: true, impact: false, callouts: true, kamiCine: true, finisher: true, speed: 1 };
 
 // --- tiny static server for the game
