@@ -11,6 +11,10 @@ on:
     - cron: '7,37 * * * *'
   workflow_dispatch:
     inputs:
+      retitle:
+        description: 'Only fix the titles of already-scheduled YouTube posts'
+        type: boolean
+        default: false
       auto:
         description: 'Fill every unscheduled slot in the next 24 hours (used by the kick from the stories branch)'
         type: boolean
@@ -49,9 +53,16 @@ jobs:
             echo "No saved state yet: starting with the first 8 balls."
           fi
 
+      - name: Retitle scheduled posts (manual)
+        if: inputs.retitle
+        env:
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+        run: node tools/shorts/retitle.mjs
+
       - name: Which slots need a video?
         id: due
         run: |
+          if [ "${{ inputs.retitle }}" = "true" ]; then echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           if [ "${{ github.event_name }}" != "schedule" ] && [ "${{ inputs.auto }}" != "true" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import datetime as d, json, sys

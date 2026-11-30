@@ -38,6 +38,7 @@ export function metadata(spec) {
   const title = `${TITLES[i % TITLES.length](A, B).slice(0, 88)} #shorts`;
   const game = env.GAME_URL || 'https://ballvsball.vercel.app';
   const description = [
+    TITLES[i % TITLES.length](A, B),
     `${A} vs ${B} on the ${spec.mapName} map.`,
     DESC_HOOKS[(i + (spec.seed || 0)) % DESC_HOOKS.length],
     '',
@@ -147,6 +148,9 @@ export async function zernio(file, md, platforms) {
   const pre = await json(await fetch(`${Z}/media/presign`, { method: 'POST', headers: jsonH, body: JSON.stringify({ filename: `ballbattles-${Date.now()}.mp4`, contentType: 'video/mp4' }) }), 'zernio presign');
   const put = await fetch(pre.uploadUrl, { method: 'PUT', headers: { 'content-type': 'video/mp4' }, body: fs.readFileSync(file) });
   if (!put.ok) throw new Error(`zernio media upload: HTTP ${put.status}`);
+  // YouTube takes its title ONLY from platformSpecificData.title on the youtube target (the root
+  // 'title' is ignored; without it YouTube uses the first line of the description).
+  for (const t of targets) if (t.platform === 'youtube') t.platformSpecificData = Object.assign({}, t.platformSpecificData, { title: md.title.slice(0, 100), visibility: env.YT_PRIVACY || 'public' });
   const body = {
     content: platforms.includes('tiktok') ? md.caption : md.description,
     mediaItems: [{ type: 'video', url: pre.publicUrl, mimeType: 'video/mp4' }],
