@@ -11,6 +11,10 @@ on:
     - cron: '7,37 11-13,23,0-1 * * *'
   workflow_dispatch:
     inputs:
+      auto:
+        description: 'Act like the schedule (used by the kick from the stories branch)'
+        type: boolean
+        default: false
       dry_run:
         description: 'Render only, do not post'
         type: boolean
@@ -40,7 +44,7 @@ jobs:
       - name: Is a post due?
         id: due
         run: |
-          if [ "${{ github.event_name }}" != "schedule" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "${{ github.event_name }}" != "schedule" ] && [ "${{ inputs.auto }}" != "true" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import datetime as d, json, os, re, sys
           now = d.datetime.now(d.timezone.utc)
@@ -111,7 +115,7 @@ jobs:
           MODE: post
           AT: ${{ steps.due.outputs.at }}
           STORY: ${{ inputs.story }}
-          DRY_RUN: ${{ ((github.event_name == 'workflow_dispatch' && inputs.dry_run) || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[post]'))) && '1' || '' }}
+          DRY_RUN: ${{ ((github.event_name == 'workflow_dispatch' && inputs.dry_run && !inputs.auto) || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[post]'))) && '1' || '' }}
           PIPER_MODEL: voices/voice.onnx
           STORY_VOICE: voices/story.onnx
           KOKORO_MODEL: voices/kokoro-v1.0.onnx,voices/voices-v1.0.bin
