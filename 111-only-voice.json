@@ -157,7 +157,7 @@
    "hold": 0.3
   },
   {
-   "say": "The baby is the mayor now.",
+   "say": "Now the baby is the only one allowed to talk.",
    "shot": "them",
    "place": "city",
    "who": 8,
@@ -166,17 +166,23 @@
    "mood": "smug"
   },
   {
-   "say": "I talk with my eyebrows.",
+   "say": "It only knows one word.",
    "shot": "closeup",
    "place": "city",
-   "mood": "angry"
+   "mood": "blank"
   },
   {
-   "say": "My eyebrows are so tired.",
-   "shot": "me",
+   "say": "So now there's a tax on everything.",
+   "shot": "crowd",
    "place": "city",
    "action": "sad",
-   "mood": "sad",
+   "mood": "cry"
+  },
+  {
+   "say": "Even eyebrows.",
+   "shot": "me",
+   "place": "city",
+   "mood": "angry",
    "hold": 0.8
   }
  ]
