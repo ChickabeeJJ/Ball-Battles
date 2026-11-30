@@ -8,3 +8,4 @@ marketing/_cover-frame-*.png
 marketing/*.png
 marketing/*.mp4
 shorts-out/
+__pycache__/
