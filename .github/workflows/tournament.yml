@@ -4,6 +4,8 @@ name: Weekly tournament (YouTube long-form)
 # Singapore), when long-form views peak. It is rendered up to ~2 days ahead and scheduled on Zernio for the
 # exact time. Started by the kick from the stories branch (twice a day) and by this cron as a backup.
 on:
+  push:
+    branches: [tournament-go] # push here for a test render (never posts)
   schedule:
     - cron: '23 */6 * * 5,6,0'
   workflow_dispatch:
@@ -79,7 +81,7 @@ jobs:
       - name: Render and schedule
         if: steps.due.outputs.go == 'true'
         env:
-          DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run && !inputs.auto) && '1' || '' }}
+          DRY_RUN: ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry_run && !inputs.auto)) && '1' || '' }}
           SLOT: ${{ steps.due.outputs.slot }}
           AT: ${{ steps.due.outputs.at }}
           PIPER_MODEL: voices/voice.onnx
@@ -93,7 +95,7 @@ jobs:
           git init -q -b tournament-state && git config user.name bot && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add . && git commit -qm "Tournament #$(jq .week state.json) scheduled" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" HEAD:tournament-state
       - name: Save a small preview (test runs) to the 'tournament-preview' branch
-        if: steps.due.outputs.go == 'true' && github.event_name == 'workflow_dispatch' && inputs.dry_run && !inputs.auto
+        if: steps.due.outputs.go == 'true' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry_run && !inputs.auto))
         run: |
           D=$(mktemp -d); ffmpeg -v error -i tournament-out/tournament.mp4 -vf scale=1280:-2 -c:v libx264 -crf 30 -preset veryfast -c:a aac -b:a 128k "$D/preview.mp4"; cp tournament-out/tournament.json "$D/"
           ls -la "$D"; cd "$D" && git init -q -b tournament-preview && git config user.name bot && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
