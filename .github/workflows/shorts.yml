@@ -7,10 +7,13 @@ on:
   schedule:
     # Every 30 min: render the next slot's video up to 3 hours ahead and hand it to Zernio with the
     # exact posting time, so GitHub running late can't make a post late. 6 Shorts a day at the busiest
-    # US viewing times: 01:07 13:07 16:07 19:07 21:07 23:07 UTC (9:07am 9:07pm 12:07am 3:07am 5:07am 7:07am Singapore).
+    # US viewing times: 01:07 05:07 13:07 16:07 19:07 23:07 UTC (9:07am 1:07pm 9:07pm 12:07am 3:07am 7:07am Singapore).
     - cron: '7,37 * * * *'
   workflow_dispatch:
     inputs:
+      move:
+        description: 'Move a scheduled post: <postId>=<UTC time>, e.g. 6b0c...=2026-12-01T05:07:00'
+        required: false
       retitle:
         description: 'Only fix the titles of already-scheduled YouTube posts'
         type: boolean
@@ -53,6 +56,13 @@ jobs:
             echo "No saved state yet: starting with the first 8 balls."
           fi
 
+      - name: Move a scheduled post (manual)
+        if: inputs.move != ''
+        env:
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+          MOVE: ${{ inputs.move }}
+        run: node tools/shorts/move.mjs
+
       - name: Retitle scheduled posts (manual)
         if: inputs.retitle
         env:
@@ -62,12 +72,12 @@ jobs:
       - name: Which slots need a video?
         id: due
         run: |
-          if [ "${{ inputs.retitle }}" = "true" ]; then echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "${{ inputs.retitle }}" = "true" ] || [ -n "${{ inputs.move }}" ]; then echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           if [ "${{ github.event_name }}" != "schedule" ] && [ "${{ inputs.auto }}" != "true" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import datetime as d, json, sys
-          # 6 Shorts a day at peak US viewing times (UTC): 8am, 11am, 2pm, 4pm, 6pm, 8pm US Eastern
-          SLOTS = [13, 16, 19, 21, 23, 1]
+          # 6 Shorts a day (UTC). Singapore: 9:07pm, 12:07am, 3:07am, 7:07am, 9:07am, 1:07pm
+          SLOTS = [13, 16, 19, 23, 1, 5]
           now = d.datetime.now(d.timezone.utc)
           try: st = json.load(open('shorts-out/state.json'))
           except Exception: st = {}
