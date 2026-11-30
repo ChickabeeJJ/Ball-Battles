@@ -1,0 +1,108 @@
+name: Weekly tournament (YouTube long-form)
+
+# One 16-ball knockout tournament video a week, posted Sundays 15:07 UTC (10:07am US Eastern, 11:07pm
+# Singapore), when long-form views peak. It is rendered up to ~2 days ahead and scheduled on Zernio for the
+# exact time. Started by the kick from the stories branch (twice a day) and by this cron as a backup.
+on:
+  push:
+    branches: [tournament-go] # push here for a test render (never posts)
+  schedule:
+    - cron: '23 */6 * * 5,6,0'
+  workflow_dispatch:
+    inputs:
+      auto:
+        description: 'Act like the schedule (render + schedule the next Sunday if not done)'
+        type: boolean
+        default: false
+      dry_run:
+        description: 'Render only, do not post'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tournament
+  cancel-in-progress: false
+
+jobs:
+  tournament:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Load tournament state
+        run: |
+          mkdir -p tournament-out
+          if git fetch -q --depth 1 origin tournament-state 2>/dev/null; then git show FETCH_HEAD:state.json > tournament-out/state.json; cat tournament-out/state.json | head -3; fi
+      - name: Is this Sunday's video still to do?
+        id: due
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] && [ "${{ inputs.auto }}" != "true" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import datetime as d, json, sys
+          now = d.datetime.now(d.timezone.utc)
+          try: st = json.load(open('tournament-out/state.json'))
+          except Exception: st = {}
+          done = set(st.get('scheduled', []))
+          days = (6 - now.weekday()) % 7
+          t = (now + d.timedelta(days=days)).replace(hour=15, minute=7, second=0, microsecond=0)
+          if t < now - d.timedelta(minutes=90): t += d.timedelta(days=7)
+          key = f"{t:%Y-%m-%d}"
+          ahead = (t - now).total_seconds()
+          if key not in done and -90 * 60 <= ahead <= 48 * 3600:
+              print("go=true"); print(f"slot={key}"); print(f"at={t:%Y-%m-%dT%H:%M:%S}"); print(f"tournament for {key}", file=sys.stderr)
+          else:
+              print("go=false"); print(f"nothing to do (next {key}, done: {key in done})", file=sys.stderr)
+          PY
+      - uses: actions/setup-node@v4
+        if: steps.due.outputs.go == 'true'
+        with:
+          node-version: '22'
+      - name: Install Playwright + Chromium + ffmpeg
+        if: steps.due.outputs.go == 'true'
+        run: |
+          npm install --no-audit --no-fund --no-save playwright@1.56.1
+          npx playwright install --with-deps chromium
+          which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - uses: actions/setup-python@v5
+        if: steps.due.outputs.go == 'true'
+        with:
+          python-version: '3.11'
+      - name: Install narrator voice
+        if: steps.due.outputs.go == 'true'
+        run: |
+          pip install --quiet piper-tts==1.2.0
+          mkdir -p voices
+          V=https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_US/ryan/high
+          curl -sSfL -o voices/voice.onnx "$V/en_US-ryan-high.onnx"
+          curl -sSfL -o voices/voice.onnx.json "$V/en_US-ryan-high.onnx.json"
+      - name: Render and schedule
+        if: steps.due.outputs.go == 'true'
+        env:
+          DRY_RUN: ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry_run && !inputs.auto)) && '1' || '' }}
+          SLOT: ${{ steps.due.outputs.slot }}
+          AT: ${{ steps.due.outputs.at }}
+          PIPER_MODEL: voices/voice.onnx
+          GAME_URL: https://ballvsball.vercel.app
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+        run: node tools/tournament/run.mjs
+      - name: Save tournament state
+        if: steps.due.outputs.go == 'true' && success() && hashFiles('tournament-out/state-next.json') != ''
+        run: |
+          D=$(mktemp -d); cp tournament-out/state-next.json "$D/state.json"; cd "$D"
+          git init -q -b tournament-state && git config user.name bot && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add . && git commit -qm "Tournament #$(jq .week state.json) scheduled" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" HEAD:tournament-state
+      - name: Save a small preview (test runs) to the 'tournament-preview' branch
+        if: steps.due.outputs.go == 'true' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry_run && !inputs.auto))
+        run: |
+          D=$(mktemp -d); ffmpeg -v error -i tournament-out/tournament.mp4 -vf scale=1280:-2 -c:v libx264 -crf 30 -preset veryfast -c:a aac -b:a 128k "$D/preview.mp4"; cp tournament-out/tournament.json "$D/"
+          ls -la "$D"; cd "$D" && git init -q -b tournament-preview && git config user.name bot && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add . && git commit -qm "Preview" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" HEAD:tournament-preview
+      - uses: actions/upload-artifact@v4
+        if: steps.due.outputs.go == 'true' && always()
+        with:
+          name: tournament-${{ github.run_id }}
+          path: tournament-out/tournament.mp4
+          retention-days: 7

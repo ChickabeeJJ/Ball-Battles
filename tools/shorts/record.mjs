@@ -17,7 +17,7 @@ const spec = JSON.parse(fs.readFileSync(specFile, 'utf8'));
 const FPS = 30, W = 1080, H = 1920, SR = 48000;
 const HOOK = 1.4;      // seconds of title card before the fight starts
 const OUTRO = 4.6;     // seconds after the K.O. (finisher + winner card)
-const MAX_FIGHT = 50;  // hard cap on fight seconds in the video
+const MAX_FIGHT = 110;  // hard cap on fight seconds in the video
 const SETTINGS = { sound: 0.8, dark: false, hitlag: true, parrylag: true, reverseB: false, vibrate: false, dmgNumbers: true, impact: false, callouts: true, kamiCine: true, finisher: true, speed: 1 };
 
 // --- tiny static server for the game
@@ -217,7 +217,8 @@ if (process.env.PIPER_MODEL) {
 
 // Music bed: alternate the owner's two tracks, ducked under the narrator, faded out at the end.
 const tracks = ['music/arcade-groove.mp3', 'music/arcade-groove-2.mp3'].map((p) => path.join(ROOT, p)).filter((p) => fs.existsSync(p));
-const music = tracks[spec.seed % tracks.length];
+// NO_MUSIC=1: leave the music out (the weekly tournament lays one continuous track over the whole video)
+const music = process.env.NO_MUSIC ? null : tracks[spec.seed % tracks.length];
 const args = ['-v', 'error', '-y', '-framerate', String(FPS), '-i', path.join(tmp, '%05d.jpg'), '-i', sfx];
 const mix = ['[s]'], parts = ['[1:a]volume=1.5,aresample=48000[s]'];
 let idx = 2;
