@@ -1,0 +1,30 @@
+{
+  "week": 1,
+  "used": [
+    "crossbow",
+    "spiky",
+    "icestaff",
+    "speedy",
+    "cannon",
+    "hypno",
+    "glaive",
+    "nova",
+    "stormhammer",
+    "rapier",
+    "katana",
+    "halberd",
+    "magma",
+    "pinball",
+    "slingshot",
+    "splodey"
+  ],
+  "scheduled": [
+    "2026-12-06"
+  ],
+  "last": {
+    "week": 1,
+    "champion": "Splodey",
+    "at": "2026-12-06T15:07:00",
+    "post": "6b136bcbe87b82237132031c"
+  }
+}
