@@ -19,7 +19,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ok=0
-          for w in story shorts tournament; do
+          for w in shorts tournament; do # TikTok stories are paused (story.yml disabled)
             gh workflow run $w.yml --repo "$GITHUB_REPOSITORY" --ref claude/upbeat-hypatia-huthcr -f auto=true -f dry_run=false && ok=$((ok+1)) || echo "::warning::could not start $w.yml"
           done
           [ $ok -gt 0 ]
