@@ -1,0 +1,47 @@
+{
+  "week": 2,
+  "used": [
+    "crossbow",
+    "spiky",
+    "icestaff",
+    "speedy",
+    "cannon",
+    "hypno",
+    "glaive",
+    "nova",
+    "stormhammer",
+    "rapier",
+    "katana",
+    "halberd",
+    "magma",
+    "pinball",
+    "slingshot",
+    "splodey",
+    "meteor",
+    "scythe",
+    "club",
+    "mace",
+    "nunchaku",
+    "scissors",
+    "jelly",
+    "whip",
+    "bow",
+    "axe",
+    "hammer",
+    "shield",
+    "grower",
+    "spider",
+    "sword",
+    "snowball"
+  ],
+  "scheduled": [
+    "2026-12-06",
+    "2026-12-20"
+  ],
+  "last": {
+    "week": 2,
+    "champion": "Spider",
+    "at": "2026-12-20T15:07:00",
+    "post": "6b25b79912f90c10d5b9a439"
+  }
+}
